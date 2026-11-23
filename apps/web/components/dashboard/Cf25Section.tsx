@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import {
   CF2_CA_SOURCE_LABELS,
   computeBilan,
@@ -13,6 +13,7 @@ import {
   type Cf25Risque,
   type Cf2Analyse,
 } from '@imf/shared';
+import { useAuth } from '../../lib/auth';
 import { dashStyles as styles } from './DashboardShell';
 
 type Props = {
@@ -166,6 +167,17 @@ export function Cf25Section({
   function patch(partial: Partial<Cf25Data>) {
     onChange({ ...cf25, ...partial });
   }
+
+  /** Signature de l'agent : pré-remplie avec le nom de l'agent connecté si vide. */
+  const { user } = useAuth();
+  const agentConnecte = user?.displayName?.trim() ?? '';
+  const signatureVide = !(cf25.signatureAgent ?? '').trim();
+  useEffect(() => {
+    if (!disabled && signatureVide && agentConnecte) {
+      onChange({ ...cf25, signatureAgent: agentConnecte });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled, signatureVide, agentConnecte]);
 
   function updateRisque(idx: number, partial: Partial<Cf25Risque>) {
     patch({
@@ -559,8 +571,9 @@ export function Cf25Section({
         <FormRow label="Signature de l’agent de crédit">
           <input
             className={styles.cf1FormControl}
-            value={cf25.signatureAgent}
+            value={cf25.signatureAgent ?? ''}
             disabled={disabled}
+            placeholder={agentConnecte || undefined}
             onChange={(e) => patch({ signatureAgent: e.target.value })}
           />
         </FormRow>

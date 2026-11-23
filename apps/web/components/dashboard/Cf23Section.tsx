@@ -441,7 +441,7 @@ export function Cf23Section({
           ) : null}
         </div>
         <div className={styles.tableWrap}>
-          <table className={styles.detailDataTable}>
+          <table className={`${styles.detailDataTable} ${styles.cf2EqualCols3}`}>
             <thead>
               <tr>
                 <th>Mois</th>
@@ -478,7 +478,6 @@ export function Cf23Section({
                       value={row.montant}
                       devise={devise}
                       disabled={disabled}
-                      compact
                       onChange={(montant) =>
                         updateVenteMoy(idx, { montant })
                       }

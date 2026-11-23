@@ -2963,6 +2963,22 @@
   max-width: 100%;
 }
 
+/* Mois / B·N·M / Montant — 3 colonnes égales (~33 %) */
+.cf2EqualCols3 {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.cf2EqualCols3 > thead > tr > th:nth-child(-n + 3),
+.cf2EqualCols3 > tbody > tr > td:nth-child(-n + 3) {
+  width: 32%;
+}
+
+.cf2EqualCols3 > thead > tr > th:nth-child(4),
+.cf2EqualCols3 > tbody > tr > td:nth-child(4) {
+  width: 2.75rem;
+}
+
 .cf2AmountFieldCompact .cf1DeviseBadge {
   min-width: 2.25rem;
   padding: 0 6px;
@@ -3208,7 +3224,7 @@
 
 .cf2SaisonTable th,
 .cf2SaisonTable td {
-  padding: 6px 4px;
+  padding: 5px 2px;
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
@@ -3237,21 +3253,22 @@
 }
 
 .cf2SaisonTable .cf1FormControl {
-  width: 3rem;
+  display: block;
+  width: 100%;
   min-width: 0;
-  max-width: 3rem;
-  margin: 0 auto;
-  padding: 4px 2px;
-  font-size: 0.8rem;
+  max-width: none;
+  margin: 0;
+  padding: 5px 4px;
+  font-size: 0.85rem;
   border-radius: var(--imf-radius);
   text-align: center;
+  box-sizing: border-box;
 }
 
 .cf2SaisonTable select.cf1FormControl {
-  width: 2.6rem;
-  max-width: 2.6rem;
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 4px;
+  padding-right: 2px;
+  text-align-last: center;
 }
 
 .cf2TableHeader .detailTableTitle {

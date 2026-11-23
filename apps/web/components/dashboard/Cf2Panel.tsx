@@ -384,7 +384,7 @@ export function Cf2Panel({
 
           <div className={styles.detailTableBlock}>
             <div className={styles.cf2TableHeader}>
-              <h3 className={styles.detailTableTitle}>Membres du ménage</h3>
+              <h3 className={styles.detailTableTitle}>Unité Familiale</h3>
               {!disabled ? (
                 <button
                   type="button"
