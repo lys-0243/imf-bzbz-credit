@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1.7
+# API seule, pour Render (Render construit la dernière étape d'un Dockerfile
+# et ne permet pas de choisir une cible : deploy/Dockerfile finirait sur Caddy).
+# Contexte de build : racine du dépôt.
+
+FROM node:24-bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g npm@11.19.0
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 EXPO_NO_TELEMETRY=1
+
+# Manifestes d'abord (cache npm ci). Les package.json de web/mobile/assets
+# sont requis par le lockfile des workspaces.
+COPY package.json package-lock.json tsconfig.base.json tsconfig.json ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/mobile/package.json apps/mobile/
+COPY packages/assets/package.json packages/assets/
+COPY packages/shared packages/shared
+COPY prisma prisma
+# NODE_ENV n'est pas encore "production" : la CLI Prisma (devDependency) est installée.
+RUN npm ci
+
+COPY . .
+RUN npx prisma generate \
+ && npm run build:shared \
+ && npm run build -w @imf/api \
+ && mkdir -p /tmp/imf-uploads && chown node:node /tmp/imf-uploads
+
+ENV NODE_ENV=production PORT=3001 STORAGE_DRIVER=local STORAGE_LOCAL_DIR=/tmp/imf-uploads
+USER node
+EXPOSE 3001
+# Le plan gratuit de Render n'a pas de "pre-deploy command" :
+# les migrations sont appliquées au démarrage du conteneur.
+CMD ["sh", "-c", "npx prisma migrate deploy && node apps/api/dist/main.js"]
