@@ -6,7 +6,7 @@ export const FILE_STORAGE = Symbol('FILE_STORAGE');
 /**
  * Stockage binaire des pièces, adressé par une clé relative
  * (`dossiers/<dossierId>/<fichier>`), indépendante du fournisseur.
- * Implémentations : disque local (tests / Droplet) ; à venir : DigitalOcean Spaces (S3).
+ * Implémentations : disque local (tests / Droplet) ; bucket compatible S3 (R2, Spaces…).
  */
 export interface FileStorage {
   readonly driver: string;
