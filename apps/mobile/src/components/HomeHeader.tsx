@@ -23,6 +23,8 @@ type Props = {
   onChangeSearch?: (q: string) => void;
   onSubmitSearch?: () => void;
   onBellPress?: () => void;
+  /** Nombre d'alertes non lues (pastille sur la cloche). */
+  unreadCount?: number;
   /** Compact header trailing action (default bell) */
   trailing?: 'bell' | 'close';
   onClose?: () => void;
@@ -38,6 +40,7 @@ export function HomeHeader({
   onChangeSearch,
   onSubmitSearch,
   onBellPress,
+  unreadCount = 0,
   trailing = 'bell',
   onClose,
   onBack,
@@ -112,9 +115,20 @@ export function HomeHeader({
           <Pressable
             style={styles.bellBtn}
             onPress={onBellPress}
-            accessibilityLabel="Notifications"
+            accessibilityLabel={
+              unreadCount > 0
+                ? `Notifications, ${unreadCount} non lue${unreadCount > 1 ? 's' : ''}`
+                : 'Notifications'
+            }
           >
             <Ionicons name="notifications-outline" size={22} color="#fff" />
+            {unreadCount > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         )}
       </View>
@@ -213,6 +227,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.primary.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: '#fff',
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    lineHeight: 12,
   },
   searchRow: {
     flexDirection: 'row',
