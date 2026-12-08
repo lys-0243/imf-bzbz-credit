@@ -364,4 +364,56 @@ export class DemandesService {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  /**
+   * Alertes : changements d'étape des dossiers de l'utilisateur (réception :
+   * ceux qu'il a créés ; agent : ceux qui lui sont affectés) faits par
+   * d'autres, sur les 30 derniers jours. Le « lu / non lu » est géré par l'app.
+   */
+  async alertes(user: AuthUser) {
+    const depuis = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const dossierFilter: Prisma.DossierWhereInput =
+      user.role === Role.RECEPTION
+        ? { createdById: user.id }
+        : { agentId: user.id };
+    const rows = await this.prisma.transition.findMany({
+      where: {
+        actorId: { not: user.id },
+        createdAt: { gte: depuis },
+        dossier: dossierFilter,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        dossier: {
+          select: {
+            id: true,
+            reference: true,
+            etat: true,
+            client: { select: { fullName: true } },
+          },
+        },
+      },
+    });
+    const actorIds = [...new Set(rows.map((t) => t.actorId))];
+    const actors = await this.prisma.user.findMany({
+      where: { id: { in: actorIds } },
+      select: { id: true, displayName: true, role: true },
+    });
+    const byId = new Map(actors.map((a) => [a.id, a]));
+    return rows.map((t) => ({
+      id: t.id,
+      createdAt: t.createdAt,
+      fromEtat: t.fromEtat,
+      toEtat: t.toEtat,
+      comment: t.comment,
+      dossier: {
+        id: t.dossier.id,
+        reference: t.dossier.reference,
+        etat: t.dossier.etat,
+        clientName: t.dossier.client.fullName,
+      },
+      actor: byId.get(t.actorId) ?? null,
+    }));
+  }
 }

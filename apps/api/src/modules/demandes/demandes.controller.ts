@@ -253,6 +253,16 @@ export class DemandesController {
     return this.demandes.update(user, id, dto.payload);
   }
 
+  @Get('alertes')
+  @ApiOperation({
+    summary: 'Alertes de l’utilisateur',
+    description:
+      'Changements d’étape (30 derniers jours) des dossiers de l’utilisateur, faits par d’autres acteurs.',
+  })
+  alertes(@CurrentUser() user: { id: string; role: Role }) {
+    return this.demandes.alertes(user);
+  }
+
   @Get('dossiers/:id/timeline')
   @ApiOperation({
     summary: 'Timeline des transitions',

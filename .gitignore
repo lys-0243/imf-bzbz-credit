@@ -11,3 +11,6 @@ packages/shared/dist
 uploads
 
 docs
+# Dossiers natifs générés par `expo prebuild`
+apps/mobile/android
+apps/mobile/ios
