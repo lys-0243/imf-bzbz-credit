@@ -4,7 +4,12 @@
     "slug": "imf-credit",
     "version": "0.1.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/app-icon.png",
+    "androidStatusBar": {
+      "barStyle": "dark-content",
+      "backgroundColor": "#f6f4ef",
+      "translucent": false
+    },
     "platforms": [
       "android",
       "ios",
@@ -12,10 +17,9 @@
     ],
     "android": {
       "package": "cd.imf.credit",
-      "statusBar": {
-        "barStyle": "dark-content",
-        "backgroundColor": "#f6f4ef",
-        "translucent": false
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "versionCode": 1
     },
@@ -25,12 +29,17 @@
       "favicon": "./assets/icon.png",
       "name": "IMF Bisou Bisou — Réception"
     },
-    "extra": {
-      "apiUrl": "http://10.0.2.2:3001"
-    },
     "plugins": [
       "expo-secure-store",
       "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "L'application accède à vos photos pour joindre la pièce d'identité du client.",
+          "cameraPermission": "L'application utilise la caméra pour photographier la pièce d'identité du client.",
+          "microphonePermission": false
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-splash-screen",
@@ -45,10 +54,16 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b0b324f2-c849-4504-8253-79a3cdc55630"
+      }
+    },
+    "owner": "lys0243"
   }
 }

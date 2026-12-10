@@ -19,8 +19,9 @@ import { Field, Section } from '../components/Form';
 export function LoginScreen() {
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState('t.ngalula@imf.local');
-  const [password, setPassword] = useState('Ngalula1!');
+  // Compte de démo pré-rempli en développement seulement : absent des builds de production.
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,6 @@ export function LoginScreen() {
       >
         <Image source={images.logo} style={styles.logo} resizeMode="contain" />
         <Text style={styles.h1}>Connexion</Text>
-        <Text style={styles.sub}>Réception / Agent — filet mobile</Text>
 
         <Section title="Identifiants">
           <Field
@@ -150,13 +150,13 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     alignSelf: 'center',
-    marginBottom: 8,
+    marginBottom: 32,
   },
   h1: {
     fontFamily: fonts.bold,
     fontSize: 22,
     color: colors.neutral.text,
-    marginBottom: 4,
+    marginBottom: 20,
     textAlign: 'center',
   },
   sub: {

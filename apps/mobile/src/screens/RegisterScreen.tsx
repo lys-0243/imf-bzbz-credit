@@ -10,6 +10,7 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { File as ExpoFile } from 'expo-file-system';
 import { colors, fonts } from '@imf/assets';
 import {
   ETAT_CIVIL_LABELS,
@@ -328,18 +329,32 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
     return null;
   }
 
-  async function pickIdDoc() {
+  async function pickIdDoc(source: 'camera' | 'library') {
     setError(null);
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setError('Autorisez l’accès à la galerie pour joindre la pièce.');
-      return;
-    }
-    const picked = await ImagePicker.launchImageLibraryAsync({
+    // Rognage natif : libre sur Android, carré imposé par iOS, ignoré sur le web.
+    const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       quality: 0.85,
-      allowsMultipleSelection: false,
-    });
+      allowsEditing: true,
+    };
+    let picked: ImagePicker.ImagePickerResult;
+    if (source === 'camera') {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setError('Autorisez l’accès à la caméra pour photographier la pièce.');
+          return;
+        }
+      }
+      picked = await ImagePicker.launchCameraAsync(options);
+    } else {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError('Autorisez l’accès à la galerie pour joindre la pièce.');
+        return;
+      }
+      picked = await ImagePicker.launchImageLibraryAsync(options);
+    }
     if (picked.canceled || !picked.assets?.[0]) return;
     const asset = picked.assets[0];
     const uri = asset.uri;
@@ -508,11 +523,22 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
         <Text style={styles.docLabel}>
           Scan de la pièce d&apos;identité <Text style={styles.req}>*</Text>
         </Text>
-        <Pressable style={styles.docBtn} onPress={() => void pickIdDoc()}>
-          <Text style={styles.docBtnText}>
-            {idDoc ? 'Changer le scan' : 'Joindre une photo / scan'}
-          </Text>
-        </Pressable>
+        <View style={styles.docBtnRow}>
+          <Pressable
+            style={[styles.docBtn, styles.docBtnHalf]}
+            onPress={() => void pickIdDoc('camera')}
+          >
+            <Text style={styles.docBtnText}>
+              {idDoc ? 'Reprendre la photo' : 'Prendre une photo'}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.docBtn, styles.docBtnHalf]}
+            onPress={() => void pickIdDoc('library')}
+          >
+            <Text style={styles.docBtnText}>Choisir dans la galerie</Text>
+          </Pressable>
+        </View>
         {idDoc ? (
           <Text style={styles.docName} numberOfLines={1}>
             {idDoc.name}
@@ -590,11 +616,10 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
         const blob = idDoc.file ?? (await (await fetch(idDoc.uri)).blob());
         fd.append('file', blob, idDoc.name);
       } else {
-        fd.append('file', {
-          uri: idDoc.uri,
-          name: idDoc.name,
-          type: idDoc.mimeType,
-        } as any);
+        // Expo SDK 57 remplace `fetch` par `expo/fetch`, qui refuse les pièces
+        // RN `{ uri, name, type }` (« Unsupported FormDataPart implementation »).
+        // Le `File` d'expo-file-system implémente Blob : il est lu en octets.
+        fd.append('file', new ExpoFile(idDoc.uri) as unknown as Blob, idDoc.name);
       }
       const created = await api<{ id: string; reference?: string }>(
         '/dossiers',
@@ -956,7 +981,10 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
               onPress={onSubmit}
             >
               {busy ? (
-                <ActivityIndicator color="#fff" />
+                <View style={styles.busyRow}>
+                  <ActivityIndicator color="#fff" />
+                  <Text style={styles.navPrimaryText}>Envoi…</Text>
+                </View>
               ) : (
                 <Text style={styles.navPrimaryText}>Enregistrer</Text>
               )}
@@ -1212,6 +1240,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   req: { color: '#b00020' },
+  busyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  docBtnRow: { flexDirection: 'row', gap: 10 },
+  docBtnHalf: { flex: 1, justifyContent: 'center' },
   docBtn: {
     borderWidth: 1,
     borderColor: colors.primary.blue,
