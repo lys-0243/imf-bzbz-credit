@@ -48,6 +48,19 @@ Comptes seed :
 - Mobile : Expo (émulateur Android → API `http://10.0.2.2:3001` ; appareil → IP LAN via `EXPO_PUBLIC_API_URL`)
 - Réception web : http://localhost:8081 (app mobile compilée pour le navigateur ; API sur le même hôte que la page, port 3001, ou `EXPO_PUBLIC_WEB_API_URL`). L'origine doit figurer dans `WEB_ORIGIN`.
 
+## Application mobile Android (APK de test)
+
+APK de la réception, construit avec EAS (profil `preview`, API `https://api.lepasteur.store`) :
+
+- Téléchargement : [imf-credit.apk](https://expo.dev/artifacts/eas/WefjaUsII3fEmb9oErUjdPYOO2jHtnqwHFX1f8CHagA.apk)
+- Page du build : https://expo.dev/accounts/lys0243/projects/imf-credit/builds/a34f6d89-f0bf-4900-bfa1-2473b1d29f6e
+
+Scanner avec le téléphone pour télécharger l'APK :
+
+<img src="documentation/images/apk-android-qr.svg" alt="QR code de téléchargement de l'APK Android" width="200" />
+
+Sur Android, autoriser l'installation depuis cette source si le téléphone le demande, puis se connecter avec un compte de rôle RECEPTION. Le lien pointe vers un build précis : il change à chaque nouveau build (`eas build --platform android --profile preview` dans `apps/mobile`), et le QR code (`documentation/images/apk-android-qr.svg`) est alors à régénérer.
+
 ## Déploiement
 
 Mise en production sur Render (API + back-office sur `web.lepasteur.store`) : voir [documentation/DEPLOIEMENT-RENDER.md](documentation/DEPLOIEMENT-RENDER.md). L'ancienne variante sur un Droplet DigitalOcean reste décrite dans [documentation/DEPLOIEMENT.md](documentation/DEPLOIEMENT.md).
