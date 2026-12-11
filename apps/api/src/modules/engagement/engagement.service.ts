@@ -25,7 +25,8 @@ const INCLUDE = {
   produit: { select: { label: true } },
   agent: { select: { displayName: true } },
   transitions: {
-    where: { toEtat: DossierEtat.ENGAGEMENT },
+    // Dernière attribution : vers ENGAGEMENT, ou vers AFFECTE pour les dossiers attribués avant l'acte.
+    where: { toEtat: { in: [DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE] } },
     orderBy: { createdAt: 'desc' as const },
     take: 1,
     select: { createdAt: true, actorId: true },
