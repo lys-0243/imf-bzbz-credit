@@ -1061,6 +1061,8 @@ export * from './formulaires';
 export * from './documents';
 export * from './dossierSynthese';
 export * from './documentsHtml';
+export * from './acteEngagementTexte';
+export * from './acteEngagement';
 export * from './workflow';
 export * from './scoreCredit';
 export * from './rapportAnalyse';
