@@ -11,6 +11,7 @@ import {
 } from '@imf/shared';
 import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useToast } from '../Toast';
+import { ActeEngagementSignature } from './ActeEngagementSignature';
 import { AgentEnrichmentForm } from './AgentEnrichmentForm';
 import { Cf2Panel } from './Cf2Panel';
 import { dashStyles as styles } from './DashboardShell';
@@ -441,6 +442,10 @@ export default function AgentDossierPanel({
         />
       </PageStateBlock>
     );
+  }
+
+  if (data.etat === 'ENGAGEMENT') {
+    return <ActeEngagementSignature id={id} onSigne={() => void retryLoad()} />;
   }
 
   const canEdit =
