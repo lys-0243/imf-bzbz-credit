@@ -129,6 +129,15 @@ export type DossierPoste = Omit<DossierDetailData, 'transitions' | 'etat'> & {
   cbs: { statut: 'EN_ATTENTE' | 'ENVOYE' | 'ECHEC'; tentatives: number; dernierMessage: string | null; envoyeAt: string | null } | null;
   formulaires: Record<string, any>;
   formulairesEditables: string[];
+  /** Actes d'engagement des agents successifs (ordre chronologique). */
+  actesEngagement?: Array<{
+    id: string;
+    agent: { id: string; displayName: string };
+    signeAt: string;
+    retireAt: string | null;
+    motifRetrait: string | null;
+    contenuHtml: string;
+  }>;
 };
 
 export function useDossier(id: string | null) {

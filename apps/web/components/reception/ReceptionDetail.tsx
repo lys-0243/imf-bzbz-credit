@@ -182,7 +182,8 @@ export function ReceptionDetail({ id }: { id: string }) {
 
   const attributionDate = useMemo(() => {
     if (!d) return null;
-    const affecte = (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
+    const affecte = (d.transitions || []).find((t) => t.toEtat === 'ENGAGEMENT') ??
+      (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
     return affecte ? affecte.createdAt : d.agentValideAt || null;
   }, [d]);
 

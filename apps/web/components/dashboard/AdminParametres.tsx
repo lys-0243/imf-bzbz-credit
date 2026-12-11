@@ -19,6 +19,7 @@ import {
   FormRow,
   RemoveRowButton,
   SaveBar,
+  TextArea,
   TextInput,
 } from './FormKit';
 import { PageError, PageLoading, PageStateBlock } from './PageState';
@@ -268,6 +269,62 @@ export function AdminParametres() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className={styles.detailTableBlock}>
+        <div className={styles.cf2TableHeader}>
+          <h2 className={styles.detailTableTitle}>Acte d’engagement de l’agent (signé pour chaque dossier attribué)</h2>
+          <AddRowButton
+            onClick={() =>
+              update({
+                ...params,
+                acteEngagement: {
+                  ...params.acteEngagement,
+                  engagements: [...params.acteEngagement.engagements, { titre: '', texte: '' }],
+                },
+              })
+            }
+          />
+        </div>
+        {params.acteEngagement.engagements.map((e, i) => {
+          const set = (patch: Partial<typeof e>) =>
+            update({
+              ...params,
+              acteEngagement: {
+                ...params.acteEngagement,
+                engagements: params.acteEngagement.engagements.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+              },
+            });
+          return (
+            <FormBlock key={i} level={3} title={`Engagement ${i + 1}`}>
+              <FormRow label="Titre">
+                <TextInput value={e.titre} onChange={(v) => set({ titre: v })} />
+              </FormRow>
+              <FormRow label="Texte (« m’engage pour ce dossier à : … »)">
+                <TextArea value={e.texte} onChange={(v) => set({ texte: v })} />
+              </FormRow>
+              {params.acteEngagement.engagements.length > 1 ? (
+                <RemoveRowButton
+                  onClick={() =>
+                    update({
+                      ...params,
+                      acteEngagement: {
+                        ...params.acteEngagement,
+                        engagements: params.acteEngagement.engagements.filter((_, j) => j !== i),
+                      },
+                    })
+                  }
+                />
+              ) : null}
+            </FormBlock>
+          );
+        })}
+        <FormRow label="Phrase finale (sanctions)">
+          <TextArea
+            value={params.acteEngagement.sanction}
+            onChange={(v) => update({ ...params, acteEngagement: { ...params.acteEngagement, sanction: v } })}
+          />
+        </FormRow>
       </div>
 
       <div className={styles.descenteFooterActions}>

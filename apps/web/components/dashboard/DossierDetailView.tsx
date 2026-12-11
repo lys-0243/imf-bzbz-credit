@@ -881,7 +881,8 @@ export function DossierDetailView({
   }, []);
 
   const attributionDate = useMemo(() => {
-    const affecte = transitions.find((t) => t.toEtat === 'AFFECTE');
+    const affecte = transitions.find((t) => t.toEtat === 'ENGAGEMENT') ??
+      transitions.find((t) => t.toEtat === 'AFFECTE');
     if (affecte?.createdAt) return affecte.createdAt;
     return data.agentValideAt || null;
   }, [transitions, data.agentValideAt]);

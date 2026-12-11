@@ -224,7 +224,8 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
 
   const attributionDate = useMemo(() => {
     if (!d) return null;
-    const affecte = (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
+    const affecte = (d.transitions || []).find((t) => t.toEtat === 'ENGAGEMENT') ??
+      (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
     if (affecte) return affecte.createdAt;
     return d.agentValideAt || null;
   }, [d]);
