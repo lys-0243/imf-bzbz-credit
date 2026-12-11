@@ -27,8 +27,8 @@ type Regle = {
 };
 
 const E = DossierEtat;
-const ACTIFS_AGENT: DossierEtat[] = [E.AFFECTE, E.DESCENTE, E.RETOUR_AGENT];
-const TERRAIN: DossierEtat[] = [E.AFFECTE, E.DESCENTE, E.RAPPORT_AGENT, E.SCORING, E.RETOUR_AGENT];
+const ACTIFS_AGENT: DossierEtat[] = [E.ENGAGEMENT, E.AFFECTE, E.DESCENTE, E.RETOUR_AGENT];
+const TERRAIN: DossierEtat[] = [E.ENGAGEMENT, E.AFFECTE, E.DESCENTE, E.RAPPORT_AGENT, E.SCORING, E.RETOUR_AGENT];
 const FINAUX: DossierEtat[] = [E.A_DECAISSER, E.REJETE];
 
 const INCLUDE = {
@@ -45,7 +45,7 @@ type LigneBrute = Prisma.DossierGetPayload<{ include: typeof INCLUDE }>;
 /** Onglets de la file par rôle (ordre d'affichage). */
 const ONGLETS: Partial<Record<Role, Regle[]>> = {
   [Role.AGENT]: [
-    { key: 'nouveaux', label: 'Nouveaux', aTraiter: true, match: (d) => d.etat === E.AFFECTE },
+    { key: 'nouveaux', label: 'Nouveaux', aTraiter: true, match: (d) => d.etat === E.ENGAGEMENT || d.etat === E.AFFECTE },
     { key: 'retournes', label: 'Retournés', aTraiter: true, match: (d) => d.etat === E.RETOUR_AGENT },
     { key: 'en_cours', label: 'En cours', aTraiter: true, match: (d) => d.etat === E.DESCENTE },
     { key: 'soumis', label: 'Soumis', aTraiter: false, match: (d) => !ACTIFS_AGENT.includes(d.etat) && !FINAUX.includes(d.etat) },

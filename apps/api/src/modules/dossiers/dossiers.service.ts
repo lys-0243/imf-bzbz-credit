@@ -109,6 +109,10 @@ export class DossiersService {
           include: { actor: { select: { id: true, displayName: true } } },
         },
         cbsEnvois: { orderBy: { createdAt: 'desc' }, take: 1 },
+        actesEngagement: {
+          orderBy: { signeAt: 'asc' },
+          include: { agent: { select: { id: true, displayName: true } } },
+        },
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
@@ -120,7 +124,7 @@ export class DossiersService {
     const anterieurs = await this.prisma.dossier.count({
       where: { clientId: d.clientId, createdAt: { lt: d.createdAt } },
     });
-    const { formulaires, decisions, cbsEnvois, ...rest } = d;
+    const { formulaires, decisions, cbsEnvois, actesEngagement, ...rest } = d;
     const titulaires = {
       userId: user.id,
       agentId: d.agentId,
@@ -150,6 +154,14 @@ export class DossiersService {
         commentaire: x.commentaire,
         avisIaId: x.avisIaId,
         createdAt: x.createdAt,
+      })),
+      actesEngagement: actesEngagement.map((a) => ({
+        id: a.id,
+        agent: a.agent,
+        signeAt: a.signeAt,
+        retireAt: a.retireAt,
+        motifRetrait: a.motifRetrait,
+        contenuHtml: a.contenuHtml,
       })),
       etape: etapeDeEtat(d.etat),
       titulaires: { agent: d.agent, analyste: d.analyste, conformite: d.conformite },

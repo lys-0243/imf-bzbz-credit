@@ -93,6 +93,7 @@ export class AdminService {
 
     const activeEtats: DossierEtat[] = [
       DossierEtat.EN_ATTENTE_ATTRIBUTION_AGENT,
+      DossierEtat.ENGAGEMENT,
       DossierEtat.AFFECTE,
       DossierEtat.DESCENTE,
       DossierEtat.RETOUR_AGENT,

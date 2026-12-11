@@ -421,19 +421,27 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     const depuis = new Date(Date.now() - 180 * 86_400_000);
+    // Agents à qui le RC a retiré ce dossier : jamais re-suggérés pour lui.
+    const retraits = await this.prisma.auditLog.findMany({
+      where: { dossierId, action: 'DOSSIER_RETIRE' },
+      select: { payload: true },
+    });
+    const retires = retraits
+      .map((r) => (r.payload as { agentId?: string } | null)?.agentId)
+      .filter((x): x is string => typeof x === 'string');
     const agents = await this.prisma.user.findMany({
-      where: { role: Role.AGENT, disabledAt: null },
+      where: { role: Role.AGENT, disabledAt: null, id: { notIn: retires } },
       include: {
         zone: { select: { id: true, name: true } },
         dossiersAgent: {
-          where: { OR: [{ createdAt: { gte: depuis } }, { etat: { in: [DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] } }] },
+          where: { OR: [{ createdAt: { gte: depuis } }, { etat: { in: [DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] } }] },
           select: {
             id: true,
             etat: true,
             agentValideAt: true,
             client: { select: { communeId: true } },
             transitions: {
-              where: { toEtat: { in: [DossierEtat.AFFECTE, DossierEtat.RETOUR_AGENT] } },
+              where: { toEtat: { in: [DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.RETOUR_AGENT] } },
               select: { toEtat: true, createdAt: true },
             },
           },
@@ -448,7 +456,10 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       for (const x of a.dossiersAgent) {
         if (x.client.communeId) communes[x.client.communeId] = (communes[x.client.communeId] ?? 0) + 1;
         retours += x.transitions.filter((t) => t.toEtat === DossierEtat.RETOUR_AGENT).length;
-        const affecte = x.transitions.find((t) => t.toEtat === DossierEtat.AFFECTE);
+        // Date d'attribution : vers ENGAGEMENT (à défaut AFFECTE pour les dossiers antérieurs).
+        const affecte =
+          x.transitions.find((t) => t.toEtat === DossierEtat.ENGAGEMENT) ??
+          x.transitions.find((t) => t.toEtat === DossierEtat.AFFECTE);
         if (affecte && x.agentValideAt) {
           delais += (x.agentValideAt.getTime() - affecte.createdAt.getTime()) / 86_400_000;
           nbDelais++;
@@ -461,7 +472,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         zoneName: a.zone?.name ?? null,
         communes,
         charge: a.dossiersAgent.filter((x) =>
-          ([DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] as DossierEtat[]).includes(x.etat),
+          ([DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] as DossierEtat[]).includes(x.etat),
         ).length,
         dossiersTraites: a.dossiersAgent.filter((x) => x.agentValideAt).length,
         retours,
