@@ -3,6 +3,12 @@ import * as bcrypt from 'bcryptjs';
 import { KINSHASA_COMMUNES, KINSHASA_ZONES } from '@imf/shared';
 
 const isProduction = process.env.NODE_ENV === 'production';
+/**
+ * Production de test : `SEED_DEMO_USERS=1` charge aussi les comptes de
+ * démonstration (mots de passe publics, voir README), sauf l'ADMIN de démo.
+ * L'admin de production n'est alors pas requis (il existe déjà).
+ */
+const seedDemoUsers = process.env.SEED_DEMO_USERS === '1';
 
 /** Production : un seul ADMIN, créé s'il n'existe pas, jamais réécrit. */
 async function seedAdminProduction() {
@@ -324,10 +330,16 @@ async function main() {
     });
   }
 
-  if (isProduction) {
+  if (isProduction && !seedDemoUsers) {
     await seedAdminProduction();
   } else {
-    for (const u of SEED_USERS) {
+    if (isProduction && process.env.SEED_ADMIN_EMAIL) {
+      await seedAdminProduction();
+    }
+    const users = isProduction
+      ? SEED_USERS.filter((u) => u.role !== Role.ADMIN)
+      : SEED_USERS;
+    for (const u of users) {
       const email = u.email.trim().toLowerCase();
       const passwordHash = await bcrypt.hash(u.password, 10);
       const zoneId = u.zoneCode ? zoneByCode[u.zoneCode]?.id ?? null : null;
@@ -356,7 +368,9 @@ async function main() {
 
   console.log(
     `Seed OK — ${SEED_PRODUITS.length} produits, ` +
-      (isProduction ? 'admin de production' : `${SEED_USERS.length} utilisateurs`),
+      (isProduction && !seedDemoUsers
+        ? 'admin de production'
+        : `${isProduction ? SEED_USERS.filter((u) => u.role !== Role.ADMIN).length : SEED_USERS.length} utilisateurs de démonstration`),
   );
 }
 

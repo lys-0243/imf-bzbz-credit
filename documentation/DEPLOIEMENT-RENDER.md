@@ -149,6 +149,27 @@ Mise en ligne :
 Le service web se met en veille comme l'API : la première page après une
 période d'inactivité met 30 à 60 s à s'afficher.
 
+## Comptes de démonstration en production (tests)
+
+Le seed accepte `SEED_DEMO_USERS=1` : en production, il ajoute alors les 17 comptes
+de démonstration (agents, réception, responsable crédit, analystes, conformité,
+DG, DGA, CA), **sans** l'admin de démo. Produits, zones et communes sont
+mis à jour comme d'habitude ; l'admin de production n'est pas requis.
+
+Attention : les mots de passe de ces comptes sont dans `prisma/seed.ts` et le
+README, et le dépôt est public. N'importe qui peut donc se connecter avec eux :
+à réserver à une phase de test sans vraies données clients. Pour les retirer,
+désactiver les comptes dans Admin › Utilisateurs.
+
+À lancer dans un vrai terminal, à la racine du projet (l'URL Neon ne s'affiche pas) :
+
+```bash
+read -rs "DB?URL Neon : " && echo && DATABASE_URL="$DB" NODE_ENV=production SEED_DEMO_USERS=1 npm run db:seed; unset DB
+```
+
+Résultat attendu : `Seed OK — 9 produits, 17 utilisateurs de démonstration`.
+Relancer la commande remet les mots de passe des comptes de démo à leur valeur d'origine.
+
 ## Limites connues
 
 - **Mise en veille.** Après environ 15 minutes sans requête, l'API s'endort et le premier appel suivant prend 30 à 60 s. Les workers (assistant IA, envois vers le core banking) sont aussi arrêtés pendant la veille.
@@ -165,4 +186,4 @@ période d'inactivité met 30 à 60 s à s'afficher.
 - [ ] Saisir les deux clés R2 dans Render, puis fusionner le pilote dans `main`
 - [ ] Retirer `SWAGGER_ENABLED` une fois les tests terminés
 - [x] Ajouter le back-office au Blueprint (`imf-web`, `web.lepasteur.store`)
-- [ ] Créer le CNAME `web.lepasteur.store`, vérifier le domaine dans Render et ajouter `https://web.lepasteur.store` à `WEB_ORIGIN`
+- [x] Créer le CNAME `web.lepasteur.store`, vérifier le domaine dans Render et ajouter `https://web.lepasteur.store` à `WEB_ORIGIN`
