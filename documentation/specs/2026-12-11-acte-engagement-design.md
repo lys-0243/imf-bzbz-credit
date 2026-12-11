@@ -57,7 +57,7 @@ Règles à déclarer dans `packages/shared/src/workflow.ts` (`REGLES_TRANSITION`
 |------|----|-------|--------|-----------|----------|
 | EN_ATTENTE_ATTRIBUTION_AGENT | ENGAGEMENT | RESPONSABLE_CREDIT | systeme | — | non (remplace la règle → AFFECTE) |
 | ENGAGEMENT | AFFECTE | AGENT | systeme | agent | non (endpoint dédié) |
-| ENGAGEMENT, AFFECTE, DESCENTE, RETOUR_AGENT (4 règles) | EN_ATTENTE_ATTRIBUTION_AGENT | RESPONSABLE_CREDIT | retour (motif requis) | — | non (endpoint dédié) |
+| ENGAGEMENT, AFFECTE, DESCENTE, RETOUR_AGENT (4 règles) | EN_ATTENTE_ATTRIBUTION_AGENT | RESPONSABLE_CREDIT | retour (motif requis) | — | oui : proposée dans la barre de décision du RC (et à l'admin en dépannage, comme toute règle manuelle) |
 
 `AFFECTE → DESCENTE` reste inchangé : après signature, l'ouverture du dossier enchaîne comme aujourd'hui.
 
@@ -128,6 +128,6 @@ Nouveau modèle Prisma `ActeEngagement` : `id`, `dossierId`, `agentId`, `contenu
 ## Laissé au constructeur
 
 - Présentation précise de l'écran de signature (respecter `DESIGN.md` et les composants existants).
-- Endpoints exacts (`POST agent/dossiers/:id/engagement/signer`, `GET …/engagement`, `POST …/affectation/:id/retirer`) et forme des DTO.
+- Endpoints exacts (`POST agent/dossiers/:id/engagement/signer`, `GET …/engagement`) et forme des DTO.
 - Ajout du rendu PDF/impression si le mécanisme de documents existant le permet sans effort.
 - Tests dans `packages/shared/test/workflow.test.ts` pour les nouvelles règles.
