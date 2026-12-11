@@ -11,7 +11,7 @@ export function PointsRetour({ details }: { details: unknown }) {
   const points = Array.isArray(details) ? (details as Point[]) : [];
   if (!points.length) return null;
   return (
-    <ul className={s.bullets} style={{ marginTop: 6 }}>
+    <ul className={`${s.bullets} imf-mt-6`}>
       {points.map((p, i) => (
         <li key={p.id ?? i}>
           {p.gravite ? <strong>{p.gravite.toLowerCase()} — </strong> : null}
@@ -27,7 +27,7 @@ export function ParcoursChronologie({ d }: { d: DossierPoste }) {
   const items = [...d.transitions].reverse();
   return (
     <div className={s.card}>
-      <h3 className={s.cardTitle} style={{ marginBottom: 12 }}>
+      <h3 className={`${s.cardTitle} imf-mb-12`}>
         Chronologie du dossier
       </h3>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 0 }}>
@@ -39,7 +39,7 @@ export function ParcoursChronologie({ d }: { d: DossierPoste }) {
               gridTemplateColumns: '120px minmax(0,1fr)',
               gap: 16,
               padding: '12px 0',
-              borderBottom: '1px solid #f1f1f1',
+              borderBottom: '1px solid var(--imf-border-subtle)',
             }}
           >
             <span className={s.hint}>{dateHeure(t.createdAt)}</span>
@@ -55,10 +55,10 @@ export function ParcoursChronologie({ d }: { d: DossierPoste }) {
                   {DOSSIER_ETAT_LABELS[t.toEtat]}
                 </strong>
               </div>
-              <p className={s.itemFix} style={{ marginTop: 4 }}>
+              <p className={`${s.itemFix} imf-mt-4`}>
                 {t.acteur ? `${t.acteur.displayName} (${ROLE_LABELS[t.acteur.role] ?? t.acteur.role})` : 'Système'}
               </p>
-              {t.comment ? <p className={s.itemText} style={{ marginTop: 4 }}>{t.comment}</p> : null}
+              {t.comment ? <p className={`${s.itemText} imf-mt-4`}>{t.comment}</p> : null}
               <PointsRetour details={t.details} />
             </div>
           </li>

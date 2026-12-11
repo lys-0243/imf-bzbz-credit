@@ -14,8 +14,8 @@ export default function LoginPage() {
               minHeight: '100vh',
               display: 'grid',
               placeItems: 'center',
-              background: '#284080',
-              color: '#fff',
+              background: 'var(--imf-blue)',
+              color: 'var(--imf-ink-on-brand, #fff)',
               fontFamily: 'var(--imf-font)',
             }}
           >

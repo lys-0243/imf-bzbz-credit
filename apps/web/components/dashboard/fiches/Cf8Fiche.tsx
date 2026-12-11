@@ -226,7 +226,7 @@ export function Cf8Fiche({ value, onChange, disabled, ctx }: FicheProps<Cf8Data>
         </FormRow>
       </FormBlock>
       <div className={styles.cf2TableHeader}>
-        <p className={styles.assignHint} style={{ margin: 0 }}>
+        <p className={`${styles.assignHint} imf-m0`}>
           {value.visites.length} visite(s) de suivi enregistrée(s).
         </p>
         {!disabled ? (

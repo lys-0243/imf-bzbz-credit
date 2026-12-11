@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Platform,
   Pressable,
@@ -10,7 +11,9 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { File as ExpoFile } from 'expo-file-system';
 import { colors, fonts } from '@imf/assets';
+import { c } from '../theme';
 import {
   ETAT_CIVIL_LABELS,
   formatProduitBornesHint,
@@ -42,6 +45,7 @@ import {
   type Commune,
   type ReceptionForm,
 } from '../formDefaults';
+import { appui } from '../motion';
 
 type IdDocAsset = {
   uri: string;
@@ -211,6 +215,10 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookup, setLookup] = useState<BankingLookupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // iOS n'annonce pas les zones « live » : on lit le message explicitement.
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
   const [idDoc, setIdDoc] = useState<IdDocAsset | null>(null);
   /** Champs d’identité fournis par le KYC (affichés en fiche, non redemandés). */
   const [kycKeys, setKycKeys] = useState<IdentKey[]>([]);
@@ -328,18 +336,32 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
     return null;
   }
 
-  async function pickIdDoc() {
+  async function pickIdDoc(source: 'camera' | 'library') {
     setError(null);
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setError('Autorisez l’accès à la galerie pour joindre la pièce.');
-      return;
-    }
-    const picked = await ImagePicker.launchImageLibraryAsync({
+    // Rognage natif : libre sur Android, carré imposé par iOS, ignoré sur le web.
+    const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       quality: 0.85,
-      allowsMultipleSelection: false,
-    });
+      allowsEditing: true,
+    };
+    let picked: ImagePicker.ImagePickerResult;
+    if (source === 'camera') {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setError('Autorisez l’accès à la caméra pour photographier la pièce.');
+          return;
+        }
+      }
+      picked = await ImagePicker.launchCameraAsync(options);
+    } else {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError('Autorisez l’accès à la galerie pour joindre la pièce.');
+        return;
+      }
+      picked = await ImagePicker.launchImageLibraryAsync(options);
+    }
     if (picked.canceled || !picked.assets?.[0]) return;
     const asset = picked.assets[0];
     const uri = asset.uri;
@@ -508,11 +530,22 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
         <Text style={styles.docLabel}>
           Scan de la pièce d&apos;identité <Text style={styles.req}>*</Text>
         </Text>
-        <Pressable style={styles.docBtn} onPress={() => void pickIdDoc()}>
-          <Text style={styles.docBtnText}>
-            {idDoc ? 'Changer le scan' : 'Joindre une photo / scan'}
-          </Text>
-        </Pressable>
+        <View style={styles.docBtnRow}>
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [[styles.docBtn, styles.docBtnHalf], pressed && appui.bouton]}
+            onPress={() => void pickIdDoc('camera')}
+          >
+            <Text style={styles.docBtnText}>
+              {idDoc ? 'Reprendre la photo' : 'Prendre une photo'}
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [[styles.docBtn, styles.docBtnHalf], pressed && appui.bouton]}
+            onPress={() => void pickIdDoc('library')}
+          >
+            <Text style={styles.docBtnText}>Choisir dans la galerie</Text>
+          </Pressable>
+        </View>
         {idDoc ? (
           <Text style={styles.docName} numberOfLines={1}>
             {idDoc.name}
@@ -590,11 +623,10 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
         const blob = idDoc.file ?? (await (await fetch(idDoc.uri)).blob());
         fd.append('file', blob, idDoc.name);
       } else {
-        fd.append('file', {
-          uri: idDoc.uri,
-          name: idDoc.name,
-          type: idDoc.mimeType,
-        } as any);
+        // Expo SDK 57 remplace `fetch` par `expo/fetch`, qui refuse les pièces
+        // RN `{ uri, name, type }` (« Unsupported FormDataPart implementation »).
+        // Le `File` d'expo-file-system implémente Blob : il est lu en octets.
+        fd.append('file', new ExpoFile(idDoc.uri) as unknown as Blob, idDoc.name);
       }
       const created = await api<{ id: string; reference?: string }>(
         '/dossiers',
@@ -665,9 +697,9 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
             const locked = i > maxReached;
             const on = i <= step;
             return (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={s}
-                style={styles.progressSegWrap}
+                style={({ pressed }) => [styles.progressSegWrap, pressed && appui.ligne]}
                 onPress={() => !locked && tryGoTo(i)}
                 disabled={locked}
                 accessibilityLabel={s}
@@ -700,10 +732,11 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
               Vérifiez le compte : le score et l’identité du client sont repris
               du core banking.
             </Text>
-            <Pressable
-              style={[
+            <Pressable accessibilityRole="button"
+              style={({ pressed }) => [
                 styles.verifyBtn,
                 lookupBusy && styles.ctaDisabled,
+                pressed && appui.bouton,
               ]}
               disabled={lookupBusy}
               onPress={onLookup}
@@ -813,8 +846,8 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
                   </View>
                 ))}
               </View>
-              <Pressable
-                style={styles.kycEditBtn}
+              <Pressable accessibilityRole="button"
+                style={({ pressed }) => [styles.kycEditBtn, pressed && appui.bouton]}
                 onPress={() => setEditIdentite(true)}
               >
                 <Text style={styles.kycEditText}>Modifier</Text>
@@ -839,8 +872,8 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
                     modifié.
                   </Text>
                   {lookup?.kyc ? (
-                    <Pressable
-                      style={styles.kycEditBtn}
+                    <Pressable accessibilityRole="button"
+                      style={({ pressed }) => [styles.kycEditBtn, pressed && appui.bouton]}
                       onPress={() => {
                         const prefill = applyKycPrefill(
                           resetIdentite(form),
@@ -925,12 +958,16 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
           </Section>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            {error}
+          </Text>
+        ) : null}
 
         <View style={styles.navRow}>
           {step > 0 ? (
-            <Pressable
-              style={[styles.navBtn, styles.navSecondary]}
+            <Pressable accessibilityRole="button"
+              style={({ pressed }) => [[styles.navBtn, styles.navSecondary], pressed && appui.bouton]}
               onPress={() => tryGoTo(step - 1)}
             >
               <Text style={styles.navSecondaryText}>Retour</Text>
@@ -939,24 +976,28 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
             <View style={{ flex: 1 }} />
           )}
           {step < STEPS.length - 1 ? (
-            <Pressable
-              style={[styles.navBtn, styles.navPrimary]}
+            <Pressable accessibilityRole="button"
+              style={({ pressed }) => [[styles.navBtn, styles.navPrimary], pressed && appui.bouton]}
               onPress={() => tryGoTo(step + 1)}
             >
               <Text style={styles.navPrimaryText}>Suivant</Text>
             </Pressable>
           ) : (
-            <Pressable
-              style={[
+            <Pressable accessibilityRole="button"
+              style={({ pressed }) => [
                 styles.navBtn,
                 styles.navPrimary,
                 busy && styles.ctaDisabled,
+                pressed && appui.bouton,
               ]}
               disabled={busy}
               onPress={onSubmit}
             >
               {busy ? (
-                <ActivityIndicator color="#fff" />
+                <View style={styles.busyRow}>
+                  <ActivityIndicator color="#fff" />
+                  <Text style={styles.navPrimaryText}>Envoi…</Text>
+                </View>
               ) : (
                 <Text style={styles.navPrimaryText}>Enregistrer</Text>
               )}
@@ -996,10 +1037,10 @@ const styles = StyleSheet.create({
   },
   typeChip: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(40, 64, 128, 0.1)',
+    backgroundColor: c.surfaceSelected,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 4,
     marginBottom: 6,
   },
   typeChipText: {
@@ -1022,7 +1063,7 @@ const styles = StyleSheet.create({
   progressSeg: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#e5e5e5',
+    backgroundColor: c.borderSubtle,
   },
   progressSegOn: { backgroundColor: colors.primary.blue },
   progressSegLocked: { opacity: 0.4 },
@@ -1047,18 +1088,18 @@ const styles = StyleSheet.create({
   },
   verifyBtn: {
     backgroundColor: colors.primary.blue,
-    borderRadius: 28,
+    borderRadius: 4,
     paddingVertical: 14,
     alignItems: 'center',
     marginBottom: 16,
   },
   avisBox: {
     borderWidth: 1,
-    borderColor: '#d8deea',
-    borderRadius: 12,
+    borderColor: c.borderSubtle,
+    borderRadius: 8,
     padding: 14,
     marginBottom: 8,
-    backgroundColor: '#f7f9fc',
+    backgroundColor: c.surfaceSunken,
   },
   avisTitle: {
     fontFamily: fonts.semiBold,
@@ -1099,7 +1140,7 @@ const styles = StyleSheet.create({
   histRow: {
     paddingVertical: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#d8deea',
+    borderTopColor: c.borderSubtle,
   },
   histRef: {
     fontFamily: fonts.semiBold,
@@ -1113,7 +1154,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   error: {
-    color: '#b00020',
+    color: c.dangerFg,
     fontFamily: fonts.regular,
     marginBottom: 12,
   },
@@ -1125,16 +1166,16 @@ const styles = StyleSheet.create({
   },
   navBtn: {
     flex: 1,
-    borderRadius: 28,
+    borderRadius: 4,
     paddingVertical: 16,
     alignItems: 'center',
   },
   navPrimary: { backgroundColor: colors.primary.blue },
   navSecondary: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: c.surfaceSunken,
   },
   navPrimaryText: {
-    color: '#fff',
+    color: c.inkOnBrand,
     fontFamily: fonts.bold,
     fontSize: 16,
   },
@@ -1149,7 +1190,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#d8deea',
+    borderBottomColor: c.borderSubtle,
   },
   kycName: {
     fontFamily: fonts.bold,
@@ -1159,9 +1200,9 @@ const styles = StyleSheet.create({
   },
   kycList: {
     borderWidth: 1,
-    borderColor: '#d8deea',
-    borderRadius: 12,
-    backgroundColor: '#f7f9fc',
+    borderColor: c.borderSubtle,
+    borderRadius: 8,
+    backgroundColor: c.surfaceSunken,
     paddingHorizontal: 14,
     marginBottom: 12,
   },
@@ -1171,7 +1212,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#d8deea',
+    borderBottomColor: c.borderSubtle,
   },
   kycLabel: {
     fontFamily: fonts.regular,
@@ -1187,10 +1228,10 @@ const styles = StyleSheet.create({
   },
   kycEditBtn: {
     alignSelf: 'flex-start',
-    borderRadius: 20,
+    borderRadius: 4,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: c.surfaceSunken,
     marginBottom: 14,
   },
   kycEditText: {
@@ -1211,15 +1252,18 @@ const styles = StyleSheet.create({
     color: colors.neutral.text,
     marginBottom: 8,
   },
-  req: { color: '#b00020' },
+  req: { color: c.dangerFg },
+  busyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  docBtnRow: { flexDirection: 'row', gap: 10 },
+  docBtnHalf: { flex: 1, justifyContent: 'center' },
   docBtn: {
     borderWidth: 1,
     borderColor: colors.primary.blue,
-    borderRadius: 14,
+    borderRadius: 8,
     paddingVertical: 12,
     paddingHorizontal: 14,
     alignItems: 'center',
-    backgroundColor: 'rgba(40, 64, 128, 0.06)',
+    backgroundColor: c.surfaceSelected,
   },
   docBtnText: {
     fontFamily: fonts.semiBold,

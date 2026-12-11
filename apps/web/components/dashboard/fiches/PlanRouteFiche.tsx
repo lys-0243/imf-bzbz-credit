@@ -177,7 +177,7 @@ function DropzonePlan({
           }}
         />
       </div>
-      {erreur ? <p className={styles.listError}>{erreur}</p> : null}
+      {erreur ? <p className={styles.listError} role="alert">{erreur}</p> : null}
     </>
   );
 }
@@ -294,7 +294,7 @@ function LieuColonne({
         {lieu.gps?.precisionM != null ? (
           <span className={styles.assignMeta}>Précision du relevé : ± {lieu.gps.precisionM} m</span>
         ) : null}
-        {erreur ? <p className={styles.listError}>{erreur}</p> : null}
+        {erreur ? <p className={styles.listError} role="alert">{erreur}</p> : null}
       </Champ>
 
       {lieu.gps ? (

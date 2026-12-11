@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { money, useFile } from '../../lib/poste';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import s from './poste.module.css';
 
 export type ElementPalette = { label: string; href: string; groupe: string; detail?: string };
@@ -50,6 +51,8 @@ export function CommandPalette({ base, navigation }: { base: string; navigation:
   }, [q, file.data, navigation, base]);
 
   useEffect(() => setI(0), [q]);
+  // Échap est géré plus haut ; le hook garde Tab dans la palette et rend le focus à la fermeture.
+  const dialogRef = useDialogFocus<HTMLDivElement>(ouvert);
 
   if (!ouvert) return null;
   const aller = (e: ElementPalette | undefined) => {
@@ -60,7 +63,7 @@ export function CommandPalette({ base, navigation }: { base: string; navigation:
   let groupe = '';
   return (
     <div className={s.overlay} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setOuvert(false)}>
-      <div className={s.palette} role="dialog" aria-modal="true" aria-label="Palette de commandes">
+      <div ref={dialogRef} className={s.palette} role="dialog" aria-modal="true" aria-label="Palette de commandes">
         <input
           ref={input}
           className={s.paletteInput}
@@ -78,7 +81,7 @@ export function CommandPalette({ base, navigation }: { base: string; navigation:
               aller(elements[i]);
             }
           }}
-          aria-label="Rechercher"
+          aria-label="Rechercher un dossier ou une page"
         />
         <div className={s.paletteList} role="listbox">
           {elements.length === 0 ? <p className={s.empty}>Aucun résultat</p> : null}

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, ApiError, getToken, setToken } from './api';
 
 export type AuthUser = {
   id: string;
@@ -38,8 +38,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         await refreshMe();
-      } catch {
-        await setToken(null);
+      } catch (e) {
+        // Seule une session refusée efface le jeton : une coupure réseau
+        // au démarrage ne doit pas déconnecter la personne.
+        if (e instanceof ApiError && e.kind === 'session') await setToken(null);
         setUser(null);
       } finally {
         setLoading(false);

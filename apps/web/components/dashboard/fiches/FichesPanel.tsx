@@ -34,7 +34,14 @@ import { Cf5Fiche } from './Cf5Fiche';
 import { Cf61Fiche } from './Cf61Fiche';
 import { Cf8Fiche } from './Cf8Fiche';
 import { ApproPcaFiche, DecisionComiteFiche } from './ComiteFiches';
-import { DocumentEditor } from '../../documents/DocumentEditor';
+import dynamic from 'next/dynamic';
+
+// Éditeur riche (Tiptap/ProseMirror) chargé à l'ouverture d'une fiche
+// seulement : il pèse lourd et n'a rien à faire dans le premier chargement.
+const DocumentEditor = dynamic(
+  () => import('../../documents/DocumentEditor').then((m) => m.DocumentEditor),
+  { ssr: false, loading: () => <p role="status">Chargement de l’éditeur…</p> },
+);
 import { FormulaireAnalyseView } from './FormulaireAnalyseView';
 import { HistoriqueFiche } from './HistoriqueFiche';
 import { PlanRouteFiche, fetchPieceObjectUrl, type PieceRef } from './PlanRouteFiche';

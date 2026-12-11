@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth';
 import {
+  ChevronIcon,
   dashStyles as styles,
   etatBadgeClass,
   formatMontantDossier,
@@ -58,15 +59,12 @@ function statusMessage(
 
 function cardClass(key: string) {
   switch (key) {
-    case 'nouveaux':
-      return styles.boardCardGreen;
-    case 'en_cours':
-      return styles.boardCardBlue;
+    // Couleurs à sens stable : retour = attention, terminé = succès.
     case 'retournes':
     case 'a_valider':
-      return styles.boardCardRed;
-    case 'termines':
       return styles.boardCardYellow;
+    case 'termines':
+      return styles.boardCardGreen;
     default:
       return styles.boardCardBlue;
   }
@@ -126,7 +124,6 @@ export function BoardHome({
   onSelectDossier: (id: string) => void;
 }) {
   const { user } = useAuth();
-  const router = useRouter();
   const [search, setSearch] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const counts = {
@@ -146,8 +143,7 @@ export function BoardHome({
 
   return (
     <div >
-      <header className={styles.boardHero}>
-        <p className={styles.boardHeroEyebrow}>{title}</p>
+      <header className={styles.boardHero} aria-label={title}>
         <h1 className={styles.boardHeroTitle}>{msg.title}</h1>
         <p className={styles.boardHeroText}>{msg.text}</p>
         <DossierSearchField
@@ -160,11 +156,10 @@ export function BoardHome({
 
       <div className={styles.boardCards}>
         {stats.map((s) => (
-          <button
+          <Link
             key={s.key}
-            type="button"
+            href={s.href}
             className={`${styles.boardCard} ${cardClass(s.key)}`}
-            onClick={() => router.push(s.href)}
           >
             <div className={styles.boardCardTop}>
               <span className={styles.boardCardLabel}>{s.label}</span>
@@ -173,8 +168,11 @@ export function BoardHome({
               </span>
             </div>
             <span className={styles.boardCardValue}>{s.value}</span>
-            <span className={styles.boardCardLink}>Ouvrir la liste →</span>
-          </button>
+            <span className={styles.boardCardLink}>
+              Ouvrir la liste
+              <ChevronIcon />
+            </span>
+          </Link>
         ))}
       </div>
 
@@ -208,7 +206,16 @@ export function BoardHome({
                 {filtered.map((d) => (
                   <tr key={d.id} onClick={() => onSelectDossier(d.id)}>
                     <td>
-                      <strong>{d.reference}</strong>
+                      <button
+                        type="button"
+                        className={`${styles.rowLink} imf-ref`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectDossier(d.id);
+                        }}
+                      >
+                        {d.reference}
+                      </button>
                     </td>
                     <td>{d.client.fullName}</td>
                     <td>{d.produitLabel || d.type}</td>

@@ -118,7 +118,7 @@ export function AdminParametres() {
         modification est tracée dans le journal.
       </p>
 
-      <FormBlock title="Institution (en-têtes et contrats)">
+      <FormBlock level={2} title="Institution (en-têtes et contrats)">
         {INSTITUTION.map(([k, label]) => (
           <FormRow key={k} label={label}>
             <TextInput
@@ -129,7 +129,7 @@ export function AdminParametres() {
         ))}
       </FormBlock>
 
-      <FormBlock title="Conditions tarifaires">
+      <FormBlock level={2} title="Conditions tarifaires">
         {POURCENTAGES.map(([k, label]) => (
           <FormRow key={k} label={label}>
             <TextInput
@@ -164,7 +164,7 @@ export function AdminParametres() {
         </FormRow>
       </FormBlock>
 
-      <FormBlock title="Délais cibles par étape (jours) — au-delà, le dossier est signalé en retard">
+      <FormBlock level={2} title="Délais cibles par étape (jours) — au-delà, le dossier est signalé en retard">
         {ETAPES_WORKFLOW.map((e) => (
           <FormRow key={e} label={ETAPE_WORKFLOW_LABELS[e]}>
             <TextInput
@@ -176,7 +176,7 @@ export function AdminParametres() {
         ))}
       </FormBlock>
 
-      <FormBlock title="Grille du score de crédit">
+      <FormBlock level={2} title="Grille du score de crédit">
         {PILIERS_SCORE.map((p) => (
           <FormRow key={p} label={`Poids — ${PILIER_SCORE_LABELS[p]} (%)`}>
             <TextInput
@@ -233,7 +233,7 @@ export function AdminParametres() {
 
       <div className={styles.detailTableBlock}>
         <div className={styles.cf2TableHeader}>
-          <h3 className={styles.detailTableTitle}>Grille de taux mensuels par tranche (CF 2.5)</h3>
+          <h2 className={styles.detailTableTitle}>Grille de taux mensuels par tranche (CF 2.5)</h2>
           <AddRowButton
             onClick={() => update({ ...params, grilleTaux: [...params.grilleTaux, { min: 0, max: 0, tauxMensuel: 0 }] })}
           />

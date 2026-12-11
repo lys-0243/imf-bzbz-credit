@@ -5,9 +5,11 @@ import { formatProduitBornesHint, type ProduitCreditDto } from '@imf/shared';
 import { ApiError, apiFetch } from '../../lib/api';
 import { PageLoading } from '../dashboard/PageState';
 import styles from './reception.module.css';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 
 /** Durée de l’animation de fermeture (doit suivre `sheetSlideDown` du CSS). */
-const CLOSE_MS = 240;
+/** Durée de sortie : --imf-dur-exit (150 ms) + marge. */
+const CLOSE_MS = 170;
 
 export function ProduitIcon({ p }: { p: ProduitCreditDto }) {
   const props = {
@@ -132,12 +134,16 @@ export function CreditTypeSheet({
     };
   }, [open, onClose]);
 
+  // Échap et focus initial sont gérés plus haut : le hook garde Tab dans la fenêtre et rend le focus.
+  const dialogRef = useDialogFocus(open && mounted);
+
   if (!mounted) return null;
 
   const selected = produits.find((p) => p.id === selectedId) ?? null;
 
   return (
     <div
+      ref={dialogRef}
       className={`${styles.bsRoot} ${closing ? styles.bsClosing : ''}`}
       role="dialog"
       aria-modal="true"

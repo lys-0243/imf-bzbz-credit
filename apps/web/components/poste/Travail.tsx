@@ -101,10 +101,10 @@ export function AttributionPanel({ d, onFait }: { d: DossierPoste; onFait: () =>
           ) : null}
         </div>
       </div>
-      <div className={s.stack} style={{ gap: 10 }}>
+      <div className={`${s.stack} imf-gap-10`}>
         {(suggestion?.candidats ?? []).slice(0, 5).map((c) => (
           <div key={c.agentId} className={s.item} style={{ alignItems: 'center' }}>
-            <span className={`${s.scoreBadge} ${c.rang === 1 ? s.classeA : s.classeB}`} style={{ background: c.rang === 1 ? undefined : '#5f6f99' }}>
+            <span className={`${s.scoreBadge} ${c.rang === 1 ? s.classeA : s.rangAutre}`}>
               {c.rang}
             </span>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -390,12 +390,12 @@ export function ScorePanel({ d, actif }: { d: DossierPoste; actif: boolean }) {
           {a.moteur.eliminatoires.length ? (
             <p className={s.errorText}>Critère éliminatoire : {a.moteur.eliminatoires.join(' ; ')}</p>
           ) : (
-            <p style={{ margin: 0 }}>Aucun critère éliminatoire.</p>
+            <p className="imf-m0">Aucun critère éliminatoire.</p>
           )}
         </div>
       </div>
 
-      <div style={{ marginTop: 12 }}>
+      <div className="imf-mt-12">
         {PILIERS_SCORE.map((p) => {
           const m = a.moteur.piliers.find((x) => x.pilier === p)!;
           const aj = a.ajustements.find((x) => x.pilier === p);
@@ -419,7 +419,7 @@ export function ScorePanel({ d, actif }: { d: DossierPoste; actif: boolean }) {
           );
         })}
       </div>
-      <details style={{ marginTop: 8 }}>
+      <details className="imf-mt-8">
         <summary className={s.hint} style={{ cursor: 'pointer' }}>Détail du calcul du moteur</summary>
         <PiliersBars score={a.moteur} />
         <ul className={s.bullets}>
@@ -515,7 +515,7 @@ export function RapportEditor({ d, actif }: { d: DossierPoste; actif: boolean })
         </div>
         {manquants.length ? <span className={`${s.chip} ${s.chipAmber}`}>À compléter : {manquants.join(', ')}</span> : <span className={`${s.chip} ${s.chipGreen}`}>✓ Complet</span>}
       </div>
-      <div className={s.stack} style={{ gap: 12 }}>
+      <div className={`${s.stack} imf-gap-12`}>
         {champ('synthese', 'Synthèse', 4)}
         {champ('analyseFinanciere', 'Analyse financière', 4)}
         {champ('coherenceTerrain', 'Cohérence terrain (CF1 / CF2 / checklist / rapport agent)', 3)}
@@ -596,7 +596,7 @@ export function AvisConformiteEditor({ d, actif }: { d: DossierPoste; actif: boo
         </div>
         {ouverts ? <span className={`${s.chip} ${s.chipRed}`}>{ouverts} non conforme(s)</span> : null}
       </div>
-      <div className={s.stack} style={{ gap: 10 }}>
+      <div className={`${s.stack} imf-gap-10`}>
         {a.constats.map((c, i) => (
           <div key={c.id} className={s.item} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
             <div className={s.grid2} style={{ alignItems: 'start' }}>

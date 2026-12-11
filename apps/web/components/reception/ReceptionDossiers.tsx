@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -131,7 +132,13 @@ export function ReceptionDossierTable({
                   <tr key={d.id} onClick={() => router.push(`/reception/${d.id}`)}>
                     <td className={styles.dateCell}>{formatDateCourte(d.updatedAt)}</td>
                     <td>
-                      <strong>{d.client.fullName}</strong>
+                      <Link
+                        href={`/reception/${d.id}`}
+                        className={dashStyles.rowLink}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {d.client.fullName}
+                      </Link>
                     </td>
                     <td>
                       <strong>{formatMontantSouhaite(montantSouhaite, devise)}</strong>
@@ -142,7 +149,7 @@ export function ReceptionDossierTable({
                         {DOSSIER_ETAT_LABELS[d.etat] || d.etat}
                       </span>
                     </td>
-                    <td>{d.reference}</td>
+                    <td className="imf-ref">{d.reference}</td>
                   </tr>
                 );
               })}
@@ -163,7 +170,6 @@ export function ReceptionAccueil({ prenom }: { prenom: string }) {
   return (
     <div>
       <header className={dashStyles.boardHero}>
-        <p className={dashStyles.boardHeroEyebrow}>Réception</p>
         <h1 className={dashStyles.boardHeroTitle}>Bonjour{prenom ? `, ${prenom}` : ''}</h1>
         <p className={dashStyles.boardHeroText}>
           Enregistrez les demandes de crédit : elles sont transmises au responsable crédit.

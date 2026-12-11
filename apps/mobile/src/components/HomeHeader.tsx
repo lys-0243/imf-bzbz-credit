@@ -8,9 +8,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '@imf/assets';
+import { c, radius, size, space, type } from '../theme';
 import { SidebarGradient } from './SidebarGradient';
 import { UserAvatar } from './UserAvatar';
+import { appui } from '../motion';
 
 type Props = {
   displayName?: string;
@@ -25,6 +26,8 @@ type Props = {
   onBellPress?: () => void;
   /** Nombre d'alertes non lues (pastille sur la cloche). */
   unreadCount?: number;
+  /** Nombre de dossiers listés : titre-fait de l'accueil. */
+  dossierCount?: number | null;
   /** Compact header trailing action (default bell) */
   trailing?: 'bell' | 'close';
   onClose?: () => void;
@@ -41,12 +44,18 @@ export function HomeHeader({
   onSubmitSearch,
   onBellPress,
   unreadCount = 0,
+  dossierCount = null,
   trailing = 'bell',
   onClose,
   onBack,
 }: Props) {
   const insets = useSafeAreaInsets();
   const firstName = displayName.trim().split(/\s+/)[0] || 'Utilisateur';
+  const today = new Date().toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const withSearch = variant === 'home' || showSearch;
 
   if (variant === 'detail') {
@@ -59,12 +68,12 @@ export function HomeHeader({
         ]}
       >
         <View style={styles.detailRow}>
-          <Pressable
-            style={styles.bellBtn}
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [styles.bellBtn, pressed && appui.bouton]}
             onPress={onBack}
             accessibilityLabel="Retour"
           >
-            <Ionicons name="chevron-back" size={22} color="#fff" />
+            <Ionicons name="chevron-back" size={22} color={c.inkOnBrand} />
           </Pressable>
           <Text style={styles.detailTitle} numberOfLines={1}>
             {title || ''}
@@ -89,12 +98,12 @@ export function HomeHeader({
       <View style={styles.topRow}>
         <View style={styles.identity}>
           {variant === 'home' ? (
-            <UserAvatar name={displayName} size={46} />
+            <UserAvatar name={displayName} size={32} />
           ) : null}
           <View style={styles.greetingCol}>
             {variant === 'home' ? (
-              <Text style={styles.greeting} numberOfLines={1}>
-                Bonjour, {firstName}
+              <Text style={styles.who} numberOfLines={1}>
+                {displayName || firstName}
               </Text>
             ) : (
               <Text style={styles.greeting} numberOfLines={1}>
@@ -104,16 +113,16 @@ export function HomeHeader({
           </View>
         </View>
         {trailing === 'close' ? (
-          <Pressable
-            style={styles.bellBtn}
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [styles.bellBtn, pressed && appui.bouton]}
             onPress={onClose}
             accessibilityLabel="Annuler"
           >
-            <Ionicons name="close" size={22} color="#fff" />
+            <Ionicons name="close" size={22} color={c.inkOnBrand} />
           </Pressable>
         ) : (
-          <Pressable
-            style={styles.bellBtn}
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [styles.bellBtn, pressed && appui.bouton]}
             onPress={onBellPress}
             accessibilityLabel={
               unreadCount > 0
@@ -121,10 +130,10 @@ export function HomeHeader({
                 : 'Notifications'
             }
           >
-            <Ionicons name="notifications-outline" size={22} color="#fff" />
+            <Ionicons name="notifications-outline" size={22} color={c.inkOnBrand} />
             {unreadCount > 0 ? (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>
+                <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </Text>
               </View>
@@ -134,9 +143,19 @@ export function HomeHeader({
       </View>
 
       {variant === 'home' ? (
-        <Text style={styles.hero} numberOfLines={2}>
-          Suivez vos dossiers crédit
-        </Text>
+        <View>
+          <Text style={styles.hero} numberOfLines={2} accessibilityRole="header">
+            {dossierCount == null ? (
+              'Vos dossiers'
+            ) : (
+              <>
+                <Text style={styles.heroNum}>{dossierCount}</Text>
+                {dossierCount > 1 ? ' dossiers' : ' dossier'}
+              </>
+            )}
+          </Text>
+          <Text style={styles.dateLine}>{today.charAt(0).toUpperCase() + today.slice(1)}</Text>
+        </View>
       ) : null}
 
       {withSearch ? (
@@ -144,24 +163,24 @@ export function HomeHeader({
           <Ionicons
             name="search"
             size={18}
-            color={colors.neutral.placeholder}
+            color={c.inkSubtle}
             style={styles.searchIcon}
           />
           <TextInput
             style={styles.searchInput}
-            placeholder="Nom, téléphone, n° dossier"
-            placeholderTextColor={colors.neutral.placeholder}
+            placeholder="Nom, téléphone, n° de dossier"
+            placeholderTextColor={c.inkSubtle}
             value={searchQuery}
             onChangeText={onChangeSearch}
             onSubmitEditing={onSubmitSearch}
             returnKeyType="search"
           />
-          <Pressable
-            style={styles.searchBtn}
+          <Pressable accessibilityRole="button"
+            style={({ pressed }) => [styles.searchBtn, pressed && appui.bouton]}
             onPress={onSubmitSearch}
             accessibilityLabel="Rechercher"
           >
-            <Ionicons name="arrow-forward" size={18} color="#fff" />
+            <Ionicons name="arrow-forward" size={20} color={c.brandBlue} />
           </Pressable>
         </View>
       ) : null}
@@ -171,16 +190,14 @@ export function HomeHeader({
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: 16,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingHorizontal: space[4],
   },
   wrapHome: {
-    paddingBottom: 18,
-    gap: 14,
+    paddingBottom: space[4],
+    gap: space[5],
   },
   wrapCompact: {
-    paddingBottom: 14,
+    paddingBottom: space[3],
   },
   topRow: {
     flexDirection: 'row',
@@ -192,83 +209,69 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   detailTitle: {
+    ...type.subtitle,
     flex: 1,
     textAlign: 'center',
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    marginHorizontal: 8,
+    color: c.inkOnBrand,
+    marginHorizontal: space[2],
   },
-  detailSpacer: { width: 42 },
+  detailSpacer: { width: size.touchMin },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space[2],
     flex: 1,
-    marginRight: 12,
+    marginRight: space[3],
   },
   greetingCol: { flex: 1 },
-  greeting: {
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 18,
-  },
-  hero: {
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 27,
-    lineHeight: 34,
-    letterSpacing: -0.3,
-  },
+  who: { ...type.small, color: c.inkOnHeader },
+  greeting: { ...type.subtitle, color: c.inkOnBrand },
+  dateLine: { ...type.small, color: c.inkOnHeader, marginTop: space[1] },
+  hero: { ...type.title, color: c.inkOnBrand },
+  heroNum: { color: c.marker, fontVariant: ['tabular-nums'] },
   bellBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    width: size.touchMin,
+    height: size.touchMin,
+    marginRight: -space[3],
     alignItems: 'center',
     justifyContent: 'center',
   },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
+    top: 8,
+    right: 8,
     minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    backgroundColor: colors.primary.red,
+    minHeight: 18,
+    paddingHorizontal: 3,
+    borderRadius: radius.xs,
+    backgroundColor: c.marker,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: {
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 10,
-    lineHeight: 12,
+    fontFamily: type.title.fontFamily,
+    color: c.brandBlueDarkest,
+    fontSize: 12,
+    lineHeight: 14,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 14,
-    paddingLeft: 12,
-    paddingRight: 6,
-    paddingVertical: 4,
-    marginBottom: 16,
+    backgroundColor: c.surface,
+    borderRadius: radius.sm,
+    paddingLeft: space[3],
+    height: size.controlMobile,
   },
-  searchIcon: { marginRight: 6 },
+  searchIcon: { marginRight: space[2] },
   searchInput: {
+    ...type.body,
     flex: 1,
-    paddingVertical: 10,
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    color: colors.neutral.text,
+    height: '100%',
+    color: c.ink,
   },
   searchBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.primary.blue,
+    width: size.touchMin,
+    height: size.touchMin,
     alignItems: 'center',
     justifyContent: 'center',
   },

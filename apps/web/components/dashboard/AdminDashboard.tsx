@@ -5,11 +5,14 @@ import { useRouter } from 'next/navigation';
 import AuthGate from '../AuthGate';
 import { ApiError, apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatMontantSouhaite } from '@imf/shared';
+import { DOSSIER_ETAT_LABELS, formatMontantSouhaite, type DossierEtat } from '@imf/shared';
+import { ROLE_LABELS } from '../../lib/poste';
 import {
+  ChevronIcon,
   DashboardShell,
   dashStyles as styles,
   etatBadgeClass,
+  NavIcon,
 } from './DashboardShell';
 import {
   DossierDetailView,
@@ -20,6 +23,7 @@ import { ProfileView } from './ProfileView';
 import { AdminSheet } from './AdminSheet';
 import { AdminParametres } from './AdminParametres';
 import { AdminEnvoisCbs, AdminManuels } from '../poste/Manuels';
+import { useConfirm } from '../ConfirmDialog';
 
 export type AdminSection =
   | 'dashboard'
@@ -96,6 +100,19 @@ type Overview = {
   recentAudit: AuditRow[];
 };
 
+/** Rôle lisible (« Agent de crédit ») ; le code brut reste la valeur technique. */
+function roleLabel(role: string) {
+  return ROLE_LABELS[role] ?? role;
+}
+
+/** Date courte de la dernière action du journal : « 11 déc., 14:05 ». */
+function formatDerniere(iso: string | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
 function formatWhen(iso: string) {
   try {
     return new Date(iso).toLocaleString('fr-FR');
@@ -121,6 +138,7 @@ function AdminOverview() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -142,7 +160,7 @@ function AdminOverview() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [essai]);
 
   const etatEntries = useMemo(
     () => Object.entries(data?.dossiersByEtat || {}).sort((a, b) => b[1] - a[1]),
@@ -153,8 +171,15 @@ function AdminOverview() {
     [data],
   );
 
-  if (loading) return <p className={styles.adminMuted}>Chargement…</p>;
-  if (error) return <p className={styles.listError}>{error}</p>;
+  if (loading && !data) return <PageLoading title="Chargement du tableau de bord" />;
+  if (error && !data)
+    return (
+      <PageError
+        title="Tableau de bord indisponible"
+        message={error}
+        onRetry={() => setEssai((n) => n + 1)}
+      />
+    );
   if (!data) return null;
 
   const name = user?.displayName?.split(' ')[0] || '';
@@ -162,7 +187,6 @@ function AdminOverview() {
   return (
     <div>
       <div className={styles.boardHero}>
-        <p className={styles.boardHeroEyebrow}>Administration</p>
         <h1 className={styles.boardHeroTitle}>
           Bonjour{name ? `, ${name}` : ''}
         </h1>
@@ -179,11 +203,16 @@ function AdminOverview() {
           onClick={() => router.push('/admin/dossiers')}
         >
           <div className={styles.boardCardTop}>
-            <span className={styles.boardCardIcon}>D</span>
             <span className={styles.boardCardLabel}>Dossiers</span>
+            <span className={styles.boardCardIcon} aria-hidden>
+              <NavIcon name="dossiers" />
+            </span>
           </div>
           <p className={styles.boardCardValue}>{data.totalDossiers}</p>
-          <span className={styles.boardCardLink}>Consulter →</span>
+          <span className={styles.boardCardLink}>
+            Consulter
+            <ChevronIcon />
+          </span>
         </button>
         <button
           type="button"
@@ -191,40 +220,58 @@ function AdminOverview() {
           onClick={() => router.push('/admin/utilisateurs')}
         >
           <div className={styles.boardCardTop}>
-            <span className={styles.boardCardIcon}>U</span>
             <span className={styles.boardCardLabel}>Utilisateurs</span>
+            <span className={styles.boardCardIcon} aria-hidden>
+              <NavIcon name="utilisateurs" />
+            </span>
           </div>
           <p className={styles.boardCardValue}>{data.totalUsers}</p>
-          <span className={styles.boardCardLink}>Gérer →</span>
+          <span className={styles.boardCardLink}>
+            Gérer
+            <ChevronIcon />
+          </span>
         </button>
         <button
           type="button"
-          className={`${styles.boardCard} ${styles.boardCardGreen}`}
+          className={`${styles.boardCard} ${styles.boardCardBlue}`}
           onClick={() => router.push('/admin/zones')}
         >
           <div className={styles.boardCardTop}>
-            <span className={styles.boardCardIcon}>Z</span>
             <span className={styles.boardCardLabel}>Zones</span>
+            <span className={styles.boardCardIcon} aria-hidden>
+              <NavIcon name="zones" />
+            </span>
           </div>
           <p className={styles.boardCardValue}>{data.zones.length}</p>
-          <span className={styles.boardCardLink}>Configurer →</span>
+          <span className={styles.boardCardLink}>
+            Configurer
+            <ChevronIcon />
+          </span>
         </button>
         <button
           type="button"
-          className={`${styles.boardCard} ${styles.boardCardYellow}`}
+          className={`${styles.boardCard} ${styles.boardCardBlue}`}
           onClick={() => router.push('/admin/journal')}
         >
           <div className={styles.boardCardTop}>
-            <span className={styles.boardCardIcon}>J</span>
-            <span className={styles.boardCardLabel}>Dossiers</span>
+            <span className={styles.boardCardLabel}>Journal d’activité</span>
+            <span className={styles.boardCardIcon} aria-hidden>
+              <NavIcon name="journal" />
+            </span>
           </div>
-          <p className={styles.boardCardValue}>{data.totalDossiers}</p>
-          <span className={styles.boardCardLink}>Voir le journal →</span>
+          <p className={`${styles.boardCardValue} ${styles.boardCardValueText}`}>
+            {formatDerniere(data.recentAudit[0]?.createdAt) ?? 'Aucune action'}
+          </p>
+          {data.recentAudit.length ? <span className={styles.boardCardHint}>Dernière action</span> : null}
+          <span className={styles.boardCardLink}>
+            Voir le journal
+            <ChevronIcon />
+          </span>
         </button>
       </div>
 
       <div className={styles.adminPanel}>
-        <h3>Dossiers par état</h3>
+        <h2>Dossiers par état</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -237,7 +284,9 @@ function AdminOverview() {
               {etatEntries.map(([etat, count]) => (
                 <tr key={etat}>
                   <td>
-                    <span className={etatBadgeClass(etat)}>{etat}</span>
+                    <span className={etatBadgeClass(etat)}>
+                      {DOSSIER_ETAT_LABELS[etat as DossierEtat] ?? etat}
+                    </span>
                   </td>
                   <td>{count}</td>
                 </tr>
@@ -253,7 +302,7 @@ function AdminOverview() {
       </div>
 
       <div className={styles.adminPanel}>
-        <h3>Utilisateurs par rôle</h3>
+        <h2>Utilisateurs par rôle</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -265,7 +314,7 @@ function AdminOverview() {
             <tbody>
               {roleEntries.map(([role, count]) => (
                 <tr key={role}>
-                  <td>{role}</td>
+                  <td>{roleLabel(role)}</td>
                   <td>{count}</td>
                 </tr>
               ))}
@@ -275,7 +324,7 @@ function AdminOverview() {
       </div>
 
       <div className={styles.adminPanel}>
-        <h3>Charge agents par zone</h3>
+        <h2>Charge agents par zone</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -307,7 +356,7 @@ function AdminOverview() {
       </div>
 
       <div className={styles.adminPanel}>
-        <h3>Dernières activités</h3>
+        <h2>Dernières activités</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -500,12 +549,14 @@ function AdminUsers() {
         </button>
       </div>
       {error && !createOpen && !editing ? (
-        <p className={styles.listError}>{error}</p>
+        <p className={styles.listError} role="alert">{error}</p>
       ) : null}
 
       <div className={styles.adminToolbar}>
         <div className={`${styles.searchWrap} ${styles.adminToolbarGrow}`}>
           <input
+            type="search"
+            aria-label="Rechercher un utilisateur par nom ou email"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Rechercher nom ou email…"
@@ -513,13 +564,14 @@ function AdminUsers() {
         </div>
         <select
           className={styles.adminInlineSelect}
+          aria-label="Filtrer par rôle"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
         >
           <option value="">Tous les rôles</option>
           {ROLES.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {roleLabel(r)}
             </option>
           ))}
         </select>
@@ -553,7 +605,7 @@ function AdminUsers() {
               >
                 <td>{u.displayName}</td>
                 <td>{u.email}</td>
-                <td>{u.role}</td>
+                <td>{roleLabel(u.role)}</td>
                 <td>{u.zone?.name || '—'}</td>
                 <td>
                   {u.disabledAt ? (
@@ -630,7 +682,7 @@ function AdminUsers() {
           className={styles.adminSheetForm}
           onSubmit={onCreate}
         >
-          {error ? <p className={styles.listError}>{error}</p> : null}
+          {error ? <p className={styles.listError} role="alert">{error}</p> : null}
           <div className={styles.adminFormGrid}>
             <div className={styles.adminField}>
               <label htmlFor="cu-name">Nom</label>
@@ -687,7 +739,7 @@ function AdminUsers() {
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {r}
+                    {roleLabel(r)}
                   </option>
                 ))}
               </select>
@@ -751,7 +803,7 @@ function AdminUsers() {
           className={styles.adminSheetForm}
           onSubmit={onSaveEdit}
         >
-          {error ? <p className={styles.listError}>{error}</p> : null}
+          {error ? <p className={styles.listError} role="alert">{error}</p> : null}
           <div className={styles.adminFormGrid}>
             <div className={styles.adminField}>
               <label htmlFor="eu-name">Nom</label>
@@ -804,7 +856,7 @@ function AdminUsers() {
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {r}
+                    {roleLabel(r)}
                   </option>
                 ))}
               </select>
@@ -840,7 +892,7 @@ function AdminUsers() {
 
       {selected ? (
         <div className={styles.adminPanel}>
-          <h3>Historique — {selected.displayName}</h3>
+          <h2>Historique — {selected.displayName}</h2>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -971,7 +1023,7 @@ function AdminZones() {
         </button>
       </div>
       {error && !createOpen && !editId ? (
-        <p className={styles.listError}>{error}</p>
+        <p className={styles.listError} role="alert">{error}</p>
       ) : null}
 
       <div className={styles.tableWrap}>
@@ -1020,12 +1072,12 @@ function AdminZones() {
 
       {zones.map((z) => (
         <div key={z.id} className={styles.adminPanel}>
-          <h3>
+          <h2>
             {z.code} — {z.name}{' '}
             <span className={styles.adminMuted}>
               ({z._count?.communes ?? z.communesCount ?? 0} communes)
             </span>
-          </h3>
+          </h2>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -1043,6 +1095,7 @@ function AdminZones() {
                     <td>
                       <select
                         className={styles.adminInlineSelect}
+                        aria-label={`Réaffecter la commune ${c.name}`}
                         value={z.id}
                         disabled={busy}
                         onChange={(e) => {
@@ -1101,7 +1154,7 @@ function AdminZones() {
           className={styles.adminSheetForm}
           onSubmit={onCreate}
         >
-          {error ? <p className={styles.listError}>{error}</p> : null}
+          {error ? <p className={styles.listError} role="alert">{error}</p> : null}
           <div className={styles.adminFormGrid}>
             <div className={styles.adminField}>
               <label htmlFor="cz-code">Code</label>
@@ -1159,7 +1212,7 @@ function AdminZones() {
           className={styles.adminSheetForm}
           onSubmit={onRename}
         >
-          {error ? <p className={styles.listError}>{error}</p> : null}
+          {error ? <p className={styles.listError} role="alert">{error}</p> : null}
           <div className={styles.adminField}>
             <label htmlFor="ez-name">Nouveau nom</label>
             <input
@@ -1177,6 +1230,7 @@ function AdminZones() {
 }
 
 function AdminProduits() {
+  const confirm = useConfirm();
   type ProduitRow = {
     id: string;
     code: string;
@@ -1308,7 +1362,15 @@ function AdminProduits() {
   }
 
   async function onDelete(id: string) {
-    if (!window.confirm('Supprimer définitivement ce produit ?')) return;
+    if (
+      !(await confirm({
+        titre: 'Supprimer ce produit ?',
+        message: 'La suppression est définitive.',
+        confirmer: 'Supprimer',
+        danger: true,
+      }))
+    )
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -1327,7 +1389,7 @@ function AdminProduits() {
       <div className={styles.pageHeaderRow}>
         <div>
           <h1 className={styles.pageTitle}>Produits crédit</h1>
-          <p className={styles.adminMuted} style={{ marginTop: 6 }}>
+          <p className={`${styles.adminMuted} imf-mt-6`}>
             Catalogue administrable — désactivez un produit pour le retirer de
             la réception (les dossiers existants restent liés).
           </p>
@@ -1337,7 +1399,7 @@ function AdminProduits() {
         </button>
       </div>
       {error && !sheetOpen ? (
-        <p className={styles.listError}>{error}</p>
+        <p className={styles.listError} role="alert">{error}</p>
       ) : null}
 
       <div className={styles.tableWrap}>
@@ -1463,7 +1525,7 @@ function AdminProduits() {
           className={styles.adminSheetForm}
           onSubmit={onSubmit}
         >
-          {error ? <p className={styles.listError}>{error}</p> : null}
+          {error ? <p className={styles.listError} role="alert">{error}</p> : null}
           <div className={styles.adminFormGrid}>
             <div className={styles.adminField}>
               <label htmlFor="cp-code">Code</label>
@@ -1672,7 +1734,7 @@ function AdminDossiers() {
       <p className={styles.adminMuted}>
         Consultation en lecture seule de tous les dossiers de la plateforme.
       </p>
-      {error ? <p className={styles.listError}>{error}</p> : null}
+      {error ? <PageError message={error} onRetry={() => reload(q)} compact /> : null}
 
       <div className={styles.adminToolbar}>
         <div className={styles.adminField} style={{ flex: 1 }}>
@@ -1697,7 +1759,7 @@ function AdminDossiers() {
       </div>
 
       {loading ? (
-        <p className={styles.adminMuted}>Chargement…</p>
+        <PageLoading title="Chargement des dossiers" compact />
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
@@ -1849,7 +1911,7 @@ function AdminJournal() {
     <div>
       <h1 className={styles.pageTitle}>Journal d’activité</h1>
       <p className={styles.adminMuted}>{total} événement(s)</p>
-      {error ? <p className={styles.listError}>{error}</p> : null}
+      {error ? <PageError message={error} onRetry={() => reload()} compact /> : null}
 
       <div className={styles.adminToolbar}>
         <div className={styles.adminField}>
@@ -1887,7 +1949,7 @@ function AdminJournal() {
       </div>
 
       {loading ? (
-        <p className={styles.adminMuted}>Chargement…</p>
+        <PageLoading title="Chargement du journal" compact />
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
@@ -1906,7 +1968,7 @@ function AdminJournal() {
                   <td>{formatWhen(a.createdAt)}</td>
                   <td>
                     {a.actor
-                      ? `${a.actor.displayName} (${a.actor.role})`
+                      ? `${a.actor.displayName} (${roleLabel(a.actor.role)})`
                       : '—'}
                   </td>
                   <td>{a.action}</td>

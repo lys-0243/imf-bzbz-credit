@@ -18,10 +18,10 @@
   align-items: start;
   padding: 12px 14px;
   border-radius: var(--imf-radius);
-  border: 1px solid var(--imf-border);
-  background: #fff;
+  border: 1px solid var(--imf-border-subtle);
+  background: var(--imf-surface);
   box-shadow: 0 10px 28px rgba(17, 17, 17, 0.12);
-  animation: toastIn 180ms ease-out;
+  animation: toastIn var(--imf-dur-base) var(--imf-ease-out);
 }
 
 .message {
@@ -47,24 +47,24 @@
 }
 
 .success {
-  border-color: color-mix(in srgb, var(--imf-green) 45%, var(--imf-border));
+  border-color: color-mix(in srgb, var(--imf-green) 45%, var(--imf-border-subtle));
   background: color-mix(in srgb, var(--imf-green) 10%, #fff);
 }
 
 .error {
-  border-color: color-mix(in srgb, var(--imf-red) 45%, var(--imf-border));
+  border-color: color-mix(in srgb, var(--imf-red) 45%, var(--imf-border-subtle));
   background: color-mix(in srgb, var(--imf-red) 8%, #fff);
 }
 
 .info {
-  border-color: color-mix(in srgb, var(--imf-blue) 35%, var(--imf-border));
+  border-color: color-mix(in srgb, var(--imf-blue) 35%, var(--imf-border-subtle));
   background: color-mix(in srgb, var(--imf-blue) 7%, #fff);
 }
 
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(calc(8px * var(--imf-motion)));
   }
   to {
     opacity: 1;

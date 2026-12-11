@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { DossierEtat } from '@imf/shared';
@@ -12,6 +13,7 @@ import { NouvelleDemande } from './NouvelleDemande';
 import { ReceptionDetail } from './ReceptionDetail';
 import { ReceptionAccueil, ReceptionDossiersPage } from './ReceptionDossiers';
 import styles from './reception.module.css';
+import { useConfirm } from '../ConfirmDialog';
 
 export type ReceptionSection = 'accueil' | 'dossiers' | 'nouveau' | 'alertes' | 'profile' | 'detail';
 
@@ -48,6 +50,7 @@ function initiales(nom: string) {
 }
 
 function Profil() {
+  const confirm = useConfirm();
   const { user, logout } = useAuth();
   const router = useRouter();
   const [stats, setStats] = useState<{ total: number; enCours: number } | null>(null);
@@ -125,12 +128,12 @@ function Profil() {
 
       <p className={styles.menuTitle}>Général</p>
       <div className={styles.menu}>
-        <button type="button" className={styles.menuItem} onClick={() => router.push('/reception/dossiers')}>
+        <Link className={styles.menuItem} href="/reception/dossiers">
           Mes dossiers <span aria-hidden>›</span>
-        </button>
-        <button type="button" className={styles.menuItem} onClick={() => router.push('/reception/alertes')}>
+        </Link>
+        <Link className={styles.menuItem} href="/reception/alertes">
           Notifications <span aria-hidden>›</span>
-        </button>
+        </Link>
       </div>
 
       <p className={styles.menuTitle}>Support</p>
@@ -139,7 +142,11 @@ function Profil() {
           type="button"
           className={styles.menuItem}
           onClick={() =>
-            window.alert('Aide\n\nPour toute assistance, contactez le support IMF via votre responsable d’agence.')
+            void confirm({
+              titre: 'Aide',
+              message: 'Pour toute assistance, contactez le support IMF via votre responsable d’agence.',
+              info: true,
+            })
           }
         >
           Aide <span aria-hidden>›</span>
@@ -147,15 +154,17 @@ function Profil() {
         <button
           type="button"
           className={styles.menuItem}
-          onClick={() => window.alert(`À propos\n\nApplication réception IMF\nVersion ${APP_VERSION}`)}
+          onClick={() =>
+            void confirm({ titre: 'À propos', message: `Application réception IMF, version ${APP_VERSION}`, info: true })
+          }
         >
           À propos <span aria-hidden>›</span>
         </button>
         <button
           type="button"
           className={`${styles.menuItem} ${styles.menuDanger}`}
-          onClick={() => {
-            if (window.confirm('Déconnexion\n\nVoulez-vous vous déconnecter ?')) {
+          onClick={async () => {
+            if (await confirm({ titre: 'Vous déconnecter ?', confirmer: 'Déconnexion' })) {
               logout();
               router.replace('/login');
             }

@@ -14,6 +14,7 @@ import {
 import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useToast } from '../Toast';
 import { docStyles as styles } from './DocumentKit';
+import { useConfirm } from '../ConfirmDialog';
 
 /** Réponse de GET /instruction/dossiers/:id/documents/:doc. */
 type DocumentServeur = {
@@ -199,6 +200,7 @@ export function DocumentEditor({
   brouillon?: string;
   onBrouillon: (html: string | undefined) => void;
 }) {
+  const confirm = useConfirm();
   const toast = useToast();
   const [serveur, setServeur] = useState<DocumentServeur | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -251,7 +253,15 @@ export function DocumentEditor({
   async function regenerer() {
     if (!serveur) return;
     if (serveur.contenuHtml) {
-      if (!window.confirm(`Supprimer la version modifiée (v${serveur.version}) et revenir au document généré depuis le dossier ?`)) return;
+      if (
+        !(await confirm({
+          titre: `Supprimer la version modifiée (v${serveur.version}) ?`,
+          message: 'Le document généré depuis le dossier sera rétabli.',
+          confirmer: 'Supprimer',
+          danger: true,
+        }))
+      )
+        return;
       setBusy(true);
       try {
         setServeur(await apiFetch<DocumentServeur>(url, { method: 'DELETE' }));
@@ -261,7 +271,15 @@ export function DocumentEditor({
         return;
       }
       setBusy(false);
-    } else if (modifie && !window.confirm('Abandonner vos modifications et régénérer le document depuis le dossier ?')) {
+    } else if (
+      modifie &&
+      !(await confirm({
+        titre: 'Abandonner vos modifications ?',
+        message: 'Le document sera régénéré depuis les données du dossier.',
+        confirmer: 'Abandonner',
+        danger: true,
+      }))
+    ) {
       return;
     }
     onBrouillon(undefined);

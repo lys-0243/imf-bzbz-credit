@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth';
 import { useFile } from '../../lib/poste';
@@ -187,6 +188,11 @@ function activeKey(pathname: string, base: ShellBase): NavKey {
   return 'dashboard';
 }
 
+/** Sans photo, on affiche le logo de l'IMF : il doit tenir entier dans le rond. */
+function photoUrlEstLogo(user: unknown): boolean {
+  return !(user as { photoUrl?: string | null } | null)?.photoUrl;
+}
+
 export function DashboardShell({
   base,
   counts,
@@ -217,6 +223,13 @@ export function DashboardShell({
               ? DIRECTION_NAV
               : ADMIN_NAV;
   const current = activeKey(pathname, base);
+  // Sous 900 px, la barre latérale se replie derrière un bouton « Menu ».
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  useEffect(() => {
+    setMenuOuvert(false);
+  }, [pathname]);
+  const labelCourant = nav.find((i) => i.key === current)?.label ?? 'Menu';
+  const logoParDefaut = photoUrlEstLogo(user);
   const profileHref = `/${base}/profile`;
   const photoUrl =
     (user as { photoUrl?: string | null } | null)?.photoUrl ||
@@ -224,22 +237,37 @@ export function DashboardShell({
 
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar}>
+      <a href="#contenu" className={styles.skipLink}>
+        Aller au contenu
+      </a>
+      <aside className={`${styles.sidebar} ${menuOuvert ? styles.sidebarOpen : ''}`}>
+        <div className={styles.mobileBar}>
+          <span className={styles.mobileBarTitle}>{labelCourant}</span>
+          <button
+            type="button"
+            className={styles.mobileMenuBtn}
+            aria-expanded={menuOuvert}
+            aria-controls="menu-principal"
+            onClick={() => setMenuOuvert((o) => !o)}
+          >
+            {menuOuvert ? 'Fermer' : 'Menu'}
+          </button>
+        </div>
+        <div className={styles.sidebarBody} id="menu-principal">
         <div className={styles.profileBlock}>
           <div className={styles.avatarWrap}>
             <img
-              className={styles.avatarImg}
+              className={`${styles.avatarImg} ${logoParDefaut ? styles.avatarLogo : ''}`}
               src={photoUrl}
               alt={user?.displayName || 'Profil'}
             />
-            <button
-              type="button"
+            <Link
+              href={profileHref}
               className={styles.avatarEdit}
               aria-label="Modifier le profil"
-              onClick={() => router.push(profileHref)}
             >
               <PencilIcon />
-            </button>
+            </Link>
           </div>
           <p className={styles.profileName}>{user?.displayName || '—'}</p>
           <p className={styles.profileEmail}>{user?.email || '—'}</p>
@@ -256,13 +284,12 @@ export function DashboardShell({
                   : undefined;
               return (
                 <li key={item.key}>
-                  <button
-                    type="button"
-                    className={`${styles.menuItem} ${active ? styles.menuItemActive : ''}`}
-                    onClick={() => {
-                      if (item.href) router.push(item.href);
-                    }}
-                  >
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className={`${styles.menuItem} ${active ? styles.menuItemActive : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                    >
                     <span className={styles.menuIcon} aria-hidden>
                       <NavIcon name={item.key} />
                     </span>
@@ -282,7 +309,33 @@ export function DashboardShell({
                         <ChevronIcon />
                       </span>
                     )}
-                  </button>
+                    </Link>
+                  ) : (
+                    <span
+                      className={`${styles.menuItem} ${active ? styles.menuItemActive : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                    <span className={styles.menuIcon} aria-hidden>
+                      <NavIcon name={item.key} />
+                    </span>
+                    <span className={styles.menuText}>{item.label}</span>
+                    {typeof count === 'number' && count > 0 ? (
+                      <span
+                        className={
+                          item.key === 'retournes'
+                            ? styles.menuBadgeWarn
+                            : styles.menuBadge
+                        }
+                      >
+                        {count}
+                      </span>
+                    ) : (
+                      <span className={styles.menuChevron} aria-hidden>
+                        <ChevronIcon />
+                      </span>
+                    )}
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -290,13 +343,9 @@ export function DashboardShell({
         </nav>
 
         <div className={styles.footerActions}>
-          <button
-            type="button"
-            className={styles.profileBtn}
-            onClick={() => router.push(profileHref)}
-          >
+          <Link href={profileHref} className={styles.profileBtn}>
             Modifier le profil
-          </button>
+          </Link>
           <button
             type="button"
             className={styles.logoutBtn}
@@ -305,12 +354,18 @@ export function DashboardShell({
               router.replace('/login');
             }}
           >
-            Deconnexion
+            Déconnexion
           </button>
+        </div>
         </div>
       </aside>
 
-      <div className={styles.main}>{children}</div>
+      <main className={styles.main} id="contenu">
+        {/* Clé = chemin : le fondu rejoue à chaque changement de page de l'espace. */}
+        <div key={pathname} className="imf-page-enter">
+          {children}
+        </div>
+      </main>
       {/* La palette lit /workflow/file, réservé aux rôles du circuit interne. */}
       {base !== 'reception' ? (
         <CommandPalette
@@ -336,7 +391,7 @@ export function etatBadgeClass(etat: string) {
   return styles.badge;
 }
 
-function ChevronIcon() {
+export function ChevronIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M9 6l6 6-6 6" />
@@ -353,7 +408,7 @@ function PencilIcon() {
   );
 }
 
-function NavIcon({ name }: { name: NavKey }) {
+export function NavIcon({ name }: { name: NavKey }) {
   const props = {
     width: 18,
     height: 18,

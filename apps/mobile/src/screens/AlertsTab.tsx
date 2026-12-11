@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -9,10 +8,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, fonts } from '@imf/assets';
-import { DOSSIER_ETAT_LABELS, type DossierEtat } from '@imf/shared';
 import { isNonLue, type Alerte } from '../alertes';
 import { TAB_BAR_BASE_HEIGHT } from '../components/BottomTabBar';
+import { Chargement, ErreurAvecReessai } from '../components/Feedback';
+import { StatusBadge } from '../components/Status';
+import { c, radius, space, type } from '../theme';
 
 type Props = {
   alertes: Alerte[];
@@ -25,41 +25,6 @@ type Props = {
   onOpen: (dossierId: string) => void;
   bottomInset?: number;
 };
-
-const RETOURS: DossierEtat[] = ['RETOUR_AGENT', 'RETOUR_ANALYSTE'];
-
-function iconFor(etat: DossierEtat): {
-  name: keyof typeof Ionicons.glyphMap;
-  color: string;
-  bg: string;
-} {
-  if (etat === 'A_DECAISSER') {
-    return {
-      name: 'checkmark-circle',
-      color: colors.secondary.green,
-      bg: 'rgba(42, 178, 75, 0.14)',
-    };
-  }
-  if (etat === 'REJETE') {
-    return {
-      name: 'close-circle',
-      color: colors.primary.red,
-      bg: 'rgba(154, 28, 32, 0.12)',
-    };
-  }
-  if (RETOURS.includes(etat)) {
-    return {
-      name: 'return-down-back',
-      color: '#b26a00',
-      bg: 'rgba(230, 140, 0, 0.14)',
-    };
-  }
-  return {
-    name: 'swap-horizontal',
-    color: colors.primary.blue,
-    bg: 'rgba(40, 64, 128, 0.12)',
-  };
-}
 
 function formatQuand(iso: string): string {
   const d = new Date(iso);
@@ -90,59 +55,65 @@ export function AlertsTab({
   if (loading && alertes.length === 0) {
     return (
       <View style={styles.root}>
-        <ActivityIndicator style={{ marginTop: 32 }} color={colors.primary.blue} />
+        <Chargement busy />
       </View>
     );
   }
 
   return (
     <View style={styles.root}>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <View style={{ paddingTop: space[4] }}>
+          <ErreurAvecReessai message={error} onRetry={onRefresh} retrying={refreshing} />
+        </View>
+      ) : null}
       <FlatList
         data={alertes}
         keyExtractor={(a) => a.id}
         contentContainerStyle={{
-          paddingTop: 16,
-          paddingHorizontal: 16,
-          paddingBottom: TAB_BAR_BASE_HEIGHT + bottomInset + 24,
+          paddingTop: space[4],
+          paddingHorizontal: space[4],
+          paddingBottom: TAB_BAR_BASE_HEIGHT + bottomInset + space[6],
           flexGrow: 1,
         }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary.blue}
-            colors={[colors.primary.blue]}
+            tintColor={c.brandBlue}
+            colors={[c.brandBlue]}
           />
         }
         renderItem={({ item }) => {
-          const icon = iconFor(item.toEtat);
           const nouvelle = isNonLue(item, nouvellesApres);
           return (
             <Pressable
-              style={[styles.card, nouvelle && styles.cardNew]}
+              style={({ pressed }) => [
+                styles.card,
+                nouvelle && styles.cardNew,
+                pressed && styles.cardPressed,
+              ]}
               onPress={() => onOpen(item.dossier.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${nouvelle ? 'Nouvelle alerte. ' : ''}Dossier ${item.dossier.reference}, ${item.dossier.clientName}${item.comment ? `, motif : ${item.comment}` : ''}`}
             >
-              <View style={[styles.icon, { backgroundColor: icon.bg }]}>
-                <Ionicons name={icon.name} size={20} color={icon.color} />
-              </View>
               <View style={styles.body}>
                 <View style={styles.topRow}>
                   <Text style={styles.client} numberOfLines={1}>
                     {item.dossier.clientName}
                   </Text>
-                  {nouvelle ? <View style={styles.newDot} /> : null}
+                  {nouvelle ? <Text style={styles.newLabel}>Nouveau</Text> : null}
                 </View>
-                <Text style={styles.etat}>
-                  {DOSSIER_ETAT_LABELS[item.toEtat] || item.toEtat}
-                </Text>
+                <View style={styles.badgeRow}>
+                  <StatusBadge etat={item.toEtat} />
+                </View>
                 {item.comment ? (
                   <Text style={styles.comment} numberOfLines={3}>
                     « {item.comment} »
                   </Text>
                 ) : null}
                 <Text style={styles.meta} numberOfLines={1}>
-                  {item.dossier.reference}
+                  <Text style={styles.ref}>{item.dossier.reference}</Text>
                   {item.actor ? ` · ${item.actor.displayName}` : ''}
                   {' · '}
                   {formatQuand(item.createdAt)}
@@ -152,18 +123,16 @@ export function AlertsTab({
           );
         }}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons
-              name="notifications-outline"
-              size={48}
-              color={colors.neutral.border}
-            />
-            <Text style={styles.title}>Aucune notification</Text>
-            <Text style={styles.sub}>
-              Les changements d'étape de vos dossiers des 30 derniers jours
-              apparaîtront ici.
-            </Text>
-          </View>
+          !error ? (
+            <View style={styles.empty}>
+              <Ionicons name="notifications-outline" size={40} color={c.borderControl} />
+              <Text style={styles.title}>Aucune alerte</Text>
+              <Text style={styles.sub}>
+                Les changements d'étape de vos dossiers des 30 derniers jours
+                apparaîtront ici.
+              </Text>
+            </View>
+          ) : null
         }
       />
     </View>
@@ -171,85 +140,28 @@ export function AlertsTab({
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.neutral.background,
-  },
+  root: { flex: 1, backgroundColor: c.surfacePage },
   card: {
     flexDirection: 'row',
-    gap: 12,
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
+    gap: space[3],
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: c.borderSubtle,
+    padding: space[4],
+    marginBottom: space[3],
   },
-  cardNew: {
-    borderColor: 'rgba(40, 64, 128, 0.25)',
-  },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: { flex: 1, gap: 3 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  client: {
-    flex: 1,
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    color: colors.neutral.text,
-  },
-  newDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.primary.red,
-  },
-  etat: {
-    fontFamily: fonts.semiBold,
-    fontSize: 13,
-    color: colors.primary.blue,
-  },
-  comment: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: colors.neutral.text,
-    marginTop: 2,
-  },
-  meta: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: colors.neutral.textMuted,
-    marginTop: 2,
-  },
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingBottom: 48,
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    color: colors.neutral.text,
-    marginTop: 8,
-  },
-  sub: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    color: colors.neutral.textMuted,
-    textAlign: 'center',
-    maxWidth: 260,
-  },
-  error: {
-    color: colors.primary.red,
-    marginTop: 12,
-    marginHorizontal: 16,
-    fontFamily: fonts.regular,
-  },
+  cardNew: { borderColor: c.brandBlue },
+  cardPressed: { backgroundColor: c.surfaceSelected },
+  body: { flex: 1, gap: space[1] },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  client: { ...type.bodyStrong, color: c.ink, flex: 1 },
+  newLabel: { ...type.caption, color: c.brandBlue, fontFamily: type.bodyStrong.fontFamily },
+  badgeRow: { flexDirection: 'row' },
+  comment: { ...type.body, color: c.ink },
+  meta: { ...type.small, color: c.inkMuted },
+  ref: { ...type.ref, color: c.inkMuted },
+  empty: { alignItems: 'center', paddingTop: space[12], paddingHorizontal: space[6], gap: space[2] },
+  title: { ...type.subtitle, color: c.ink },
+  sub: { ...type.body, color: c.inkMuted, textAlign: 'center' },
 });

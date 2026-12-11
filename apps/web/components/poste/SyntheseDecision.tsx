@@ -22,7 +22,7 @@ export function ScoreRing({ total, classe }: { total: number; classe: ScoreCredi
   const v = Math.max(0, Math.min(100, total));
   return (
     <svg className={s.scoreRing} viewBox="0 0 92 92" role="img" aria-label={`Score ${v} sur 100, classe ${classe}`}>
-      <circle cx="46" cy="46" r={r} fill="none" stroke="#ececec" strokeWidth="8" />
+      <circle cx="46" cy="46" r={r} fill="none" style={{ stroke: 'var(--imf-border-subtle)' }} strokeWidth="8" />
       <circle
         cx="46"
         cy="46"
@@ -34,10 +34,10 @@ export function ScoreRing({ total, classe }: { total: number; classe: ScoreCredi
         strokeDasharray={`${(v / 100) * c} ${c}`}
         transform="rotate(-90 46 46)"
       />
-      <text x="46" y="44" textAnchor="middle" fontSize="22" fontWeight="800" fill="#111">
+      <text x="46" y="44" textAnchor="middle" fontSize="22" fontWeight="800" style={{ fill: 'var(--imf-ink)' }}>
         {v}
       </text>
-      <text x="46" y="62" textAnchor="middle" fontSize="11" fontWeight="700" fill="#5c5c5c">
+      <text x="46" y="62" textAnchor="middle" fontSize="11" fontWeight="700" style={{ fill: 'var(--imf-ink-muted)' }}>
         classe {classe}
       </text>
     </svg>
@@ -160,7 +160,7 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
                   {d.scoreReasons?.commentaire ? <p style={{ margin: '4px 0 0' }}>« {d.scoreReasons.commentaire} »</p> : null}
                 </div>
               </div>
-              <div style={{ marginTop: 12 }}>
+              <div className="imf-mt-12">
                 <PiliersBars score={score} comparer={d.scoreReasons?.moteur} />
               </div>
               <p className={s.hint}>Le trait vertical marque la note du moteur quand elle diffère.</p>
@@ -211,7 +211,7 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
       </div>
 
       <section className={s.card} aria-labelledby="syn-risques">
-        <h3 id="syn-risques" className={s.cardTitle} style={{ marginBottom: 10 }}>
+        <h3 id="syn-risques" className={`${s.cardTitle} imf-mb-10`}>
           Points d’attention
         </h3>
         {drapeaux.length ? (
@@ -228,7 +228,7 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
       </section>
 
       <section className={s.card} aria-labelledby="syn-decisions">
-        <h3 id="syn-decisions" className={s.cardTitle} style={{ marginBottom: 10 }}>
+        <h3 id="syn-decisions" className={`${s.cardTitle} imf-mb-10`}>
           Décisions humaines et avis IA
         </h3>
         {d.decisions.length ? (

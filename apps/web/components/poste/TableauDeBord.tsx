@@ -73,9 +73,9 @@ function Barres({
 
 function Stat({ label, valeur, hint, alerte }: { label: string; valeur: string | number; hint?: string; alerte?: boolean }) {
   return (
-    <div className={s.stat} style={alerte ? { background: '#fdecec' } : undefined}>
+    <div className={`${s.stat} ${alerte ? s.statAlerte : ''}`}>
       <p className={s.statLabel}>{label}</p>
-      <p className={s.statValue} style={alerte ? { color: 'var(--imf-red)' } : undefined}>
+      <p className={s.statValue}>
         {valeur}
       </p>
       {hint ? <p className={s.statHint}>{hint}</p> : null}

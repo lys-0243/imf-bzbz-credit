@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors, fonts } from '@imf/assets';
+import { c } from '../theme';
+import { appui } from '../motion';
 
 function parseIso(iso?: string): Date {
   if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
@@ -34,8 +36,8 @@ export function DateField({
 
   return (
     <View style={styles.field}>
-      <Pressable
-        style={[styles.input, open && styles.inputFocused]}
+      <Pressable accessibilityRole="button"
+        style={({ pressed }) => [[styles.input, open && styles.inputFocused], pressed && appui.ligne]}
         onPress={() => setOpen(true)}
         accessibilityLabel={label}
       >
@@ -57,7 +59,7 @@ export function DateField({
         />
       )}
       {open && Platform.OS === 'ios' && (
-        <Pressable style={styles.done} onPress={() => setOpen(false)}>
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.done, pressed && appui.bouton]} onPress={() => setOpen(false)}>
           <Text style={styles.doneText}>OK</Text>
         </Pressable>
       )}
@@ -69,17 +71,17 @@ const styles = StyleSheet.create({
   field: { marginBottom: 14 },
   input: {
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 16,
+    borderColor: c.borderControl,
+    borderRadius: 4,
     paddingHorizontal: 18,
     minHeight: 58,
     justifyContent: 'center',
     backgroundColor: colors.neutral.surface,
     shadowColor: '#000',
-    shadowOpacity: 0.03,
+    shadowOpacity: 0,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    elevation: 0,
   },
   inputFocused: {
     borderColor: colors.primary.blue,
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: colors.primary.blue,
-    borderRadius: 20,
+    borderRadius: 4,
   },
-  doneText: { color: '#fff', fontFamily: fonts.semiBold },
+  doneText: { color: c.inkOnBrand, fontFamily: fonts.semiBold },
 });
