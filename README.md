@@ -50,7 +50,7 @@ Comptes seed :
 
 ## Déploiement
 
-Mise en production sur un Droplet DigitalOcean (Docker Compose, HTTPS, sous-domaines `app.` / `api.` / `reception.`) : voir [documentation/DEPLOIEMENT.md](documentation/DEPLOIEMENT.md).
+Mise en production sur Render (API + back-office sur `web.lepasteur.store`) : voir [documentation/DEPLOIEMENT-RENDER.md](documentation/DEPLOIEMENT-RENDER.md). L'ancienne variante sur un Droplet DigitalOcean reste décrite dans [documentation/DEPLOIEMENT.md](documentation/DEPLOIEMENT.md).
 
 ## Réception web (production)
 
