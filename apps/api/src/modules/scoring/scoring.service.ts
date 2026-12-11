@@ -39,6 +39,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { BankingService } from '../banking/banking.service';
 import { LLM_PROVIDER, type LlmProvider } from '../llm/llm.provider';
+import { texteErreurSur } from '../llm/masquer-secrets';
 import { ParametresService } from '../parametres/parametres.service';
 import {
   buildPronosticUserPrompt,
@@ -329,7 +330,7 @@ export class ScoringService {
       try {
         ({ avis, modele } = await this.avisIa(facts));
       } catch (e) {
-        erreurIa = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+        erreurIa = texteErreurSur(e);
         this.logger.warn(`Avis IA indisponible pour ${dossierId}: ${erreurIa}`);
       }
     }

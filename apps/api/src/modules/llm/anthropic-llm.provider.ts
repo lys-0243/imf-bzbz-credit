@@ -6,6 +6,7 @@ import type {
   LlmCompletionInput,
   LlmProvider,
 } from './llm.provider';
+import { masquerSecrets } from './masquer-secrets';
 
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -39,6 +40,13 @@ export class AnthropicLlmProvider implements LlmProvider {
   async complete(input: LlmCompletionInput): Promise<LlmCompletion> {
     if (!this.isConfigured()) {
       throw new Error('ANTHROPIC_API_KEY non configurée');
+    }
+    // Une valeur collée sur plusieurs lignes (ex. avec ANTHROPIC_MODEL=…) rend
+    // l'en-tête HTTP invalide, et l'erreur réseau citerait la clé en clair.
+    if (/\s/.test(this.apiKey)) {
+      throw new Error(
+        'ANTHROPIC_API_KEY mal formée : la valeur contient des espaces ou des retours à la ligne',
+      );
     }
     this.client ??= new Anthropic({ apiKey: this.apiKey });
     const model =
@@ -75,7 +83,10 @@ export class AnthropicLlmProvider implements LlmProvider {
       if (e instanceof Anthropic.APIError) {
         throw new Error(`${NOM_ASSISTANT_IA} : erreur HTTP ${e.status ?? '?'}`);
       }
-      throw e;
+      // Erreur hors SDK (réseau, en-têtes…) : son message peut citer la clé.
+      throw new Error(
+        `${NOM_ASSISTANT_IA} : appel impossible (${masquerSecrets(e instanceof Error ? e.message : String(e)).slice(0, 200)})`,
+      );
     }
 
     if (response.stop_reason === 'refusal') {
