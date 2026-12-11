@@ -113,7 +113,7 @@ export function AvisCard<T extends TypeAvisIa>({
       {avis?.contenu ? (
         <div className={s.iaBody}>{children(avis)}</div>
       ) : !enPreparation && !isLoading && !data ? (
-        <p className={s.hint} style={{ marginTop: 10 }}>
+        <p className={`${s.hint} imf-mt-10`}>
           Aucun avis pour cette étape.{peutGenerer ? ' Lancez la génération.' : ''}
         </p>
       ) : null}
@@ -189,7 +189,7 @@ export function ListeAnomalies({ anomalies, selectionnable }: { anomalies: Anoma
 export function VueControle({ c, selectionnable }: { c: ControleDossier; selectionnable: boolean }) {
   return (
     <>
-      <p style={{ margin: 0 }}>{c.synthese}</p>
+      <p className="imf-m0">{c.synthese}</p>
       <ListeAnomalies anomalies={c.anomalies} selectionnable={selectionnable} />
       <Liste titre="Points forts" items={c.pointsForts} />
     </>
@@ -202,7 +202,7 @@ export function VueAnalyse({ avis, actif }: { avis: AvisIa<AvisAnalyse>; actif: 
   const { moteur, propose, ajustements } = c.score;
   return (
     <>
-      <p style={{ margin: 0 }}>{c.controle.synthese}</p>
+      <p className="imf-m0">{c.controle.synthese}</p>
 
       <div className={s.iaSection}>
         <p className={s.iaLabel}>Score proposé</p>
@@ -211,7 +211,7 @@ export function VueAnalyse({ avis, actif }: { avis: AvisIa<AvisAnalyse>; actif: 
             <p className={s.iaRecoValue}>
               {propose.total}/100 · classe {propose.classe}
             </p>
-            <p className={s.hint} style={{ margin: 0 }}>
+            <p className={`${s.hint} imf-m0`}>
               moteur {moteur.total} · {CLASSE_RISQUE_LABELS[propose.classe]}
             </p>
           </div>
@@ -230,7 +230,7 @@ export function VueAnalyse({ avis, actif }: { avis: AvisIa<AvisAnalyse>; actif: 
             ))}
           </ul>
         ) : (
-          <p className={s.hint} style={{ margin: 0 }}>Aucun ajustement : le score moteur est repris tel quel.</p>
+          <p className={`${s.hint} imf-m0`}>Aucun ajustement : le score moteur est repris tel quel.</p>
         )}
         {moteur.eliminatoires.length ? (
           <p className={s.iaError}>Critère éliminatoire : {moteur.eliminatoires.join(' ; ')}</p>
@@ -242,7 +242,7 @@ export function VueAnalyse({ avis, actif }: { avis: AvisIa<AvisAnalyse>; actif: 
         <div className={s.iaReco}>
           <div>
             <p className={s.iaRecoValue}>{PRONOSTIC_RECOMMANDATION_LABELS[c.rapport.recommandation]}</p>
-            <p className={s.hint} style={{ margin: 0 }}>
+            <p className={`${s.hint} imf-m0`}>
               {c.rapport.montantPropose != null ? `${money(c.rapport.montantPropose)} sur ${c.rapport.dureeMois ?? '—'} mois` : 'sans montant'}
             </p>
           </div>
@@ -314,8 +314,8 @@ export function VueConformite({ avis, actif }: { avis: AvisIa<AvisConformiteIa>;
           {c.constats.filter((x) => x.statut === 'A_VERIFIER').length} à vérifier
         </span>
       </div>
-      <p style={{ margin: 0 }}>{c.resume}</p>
-      <p className={s.hint} style={{ margin: 0 }}>
+      <p className="imf-m0">{c.resume}</p>
+      <p className={`${s.hint} imf-m0`}>
         Manuels consultés : {c.manuels.map((m) => `${m.titre} (v${m.version})`).join(', ') || 'aucun'}
         {c.citationsRetirees ? ` · ${c.citationsRetirees} citation(s) invérifiable(s) écartée(s)` : ''}
       </p>
@@ -423,7 +423,7 @@ export function VueSynthese({
         <div>
           <p className={s.iaLabel}>Recommandation</p>
           <p className={s.iaRecoValue}>{PRONOSTIC_RECOMMANDATION_LABELS[c.recommandation]}</p>
-          <p className={s.hint} style={{ margin: 0 }}>
+          <p className={`${s.hint} imf-m0`}>
             {c.montantSuggere != null ? `${money(c.montantSuggere)} sur ${c.dureeSuggereeMois ?? '—'} mois` : 'sans montant'}
           </p>
         </div>
@@ -463,7 +463,7 @@ export function VueSynthese({
             : 'Sous le seuil : l’approbation de la direction clôturera la demande'}
         </span>
       ) : null}
-      <p style={{ margin: 0 }}>{c.resume}</p>
+      <p className="imf-m0">{c.resume}</p>
       <div className={s.iaSection}>
         <p className={s.iaLabel}>Contrôles automatiques</p>
         {c.controles.map((x) => (

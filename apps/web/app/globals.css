@@ -31,17 +31,60 @@
 }
 
 :root {
+  /* Design system « Registre » — mêmes valeurs que packages/assets (ds). */
   --imf-red: #9a1c20;
   --imf-blue: #284080;
   --imf-blue-deep: #1c2f66;
+  --imf-blue-darkest: #1a274f;
   --imf-yellow: #f4df3c;
-  --imf-green: #2ab24b;
+  --imf-green: #2ab24b; /* décoratif : pour un succès, --imf-success-fg */
   --imf-bg: #f6f4ef;
+  --imf-surface: #ffffff;
+  --imf-surface-sunken: #f0f0f0;
+  --imf-surface-selected: #eef2fb;
   --imf-text: #111111;
-  --imf-muted: #5c5c5c;
-  --imf-border: #d8d8d8;
+  --imf-ink: #111111;
+  --imf-muted: #555555;
+  --imf-ink-muted: #555555;
+  --imf-ink-subtle: #6b6b6b;
+  --imf-ink-on-header: #c9d3ee;
+  --imf-ink-on-brand: #ffffff;
+  --imf-border: #8c8c8c;
+  --imf-border-subtle: #e5e5e5;
+  --imf-border-control: #8c8c8c;
+  --imf-focus-ring: #284080;
+  --imf-focus-ring-on-dark: #f4df3c;
+  --imf-marker: #f4df3c;
+  --imf-marker-weight: 3px;
+  --imf-success-fg: #1a7a33;
+  --imf-success-bg: #e9f6ec;
+  --imf-success-border: #b7e0c2;
+  --imf-warning-fg: #8a5300;
+  --imf-warning-bg: #fdf3dc;
+  --imf-warning-border: #f0e08a;
+  --imf-danger-fg: #9a1c20;
+  --imf-danger-bg: #fdecec;
+  --imf-danger-border: #e8b8bb;
+  --imf-info-fg: #284080;
+  --imf-info-bg: #eef2fb;
   --imf-font: 'Neutrif Pro', 'Segoe UI', sans-serif;
-  --imf-radius: 5px;
+  --imf-font-mono: var(--imf-font-plex-mono, 'IBM Plex Mono'), ui-monospace, Menlo, Consolas, monospace;
+  --imf-radius-xs: 2px;
+  --imf-radius: 4px;
+
+  /* Mouvement : rapide, une seule courbe d'arrivée, sortie plus courte que l'entrée.
+     --imf-motion multiplie tous les déplacements (0 en mouvement réduit). */
+  --imf-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --imf-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --imf-dur-press: 90ms;
+  --imf-dur-fast: 140ms;
+  --imf-dur-base: 200ms;
+  --imf-dur-overlay: 240ms;
+  --imf-dur-exit: 150ms;
+  --imf-motion: 1;
+  --imf-press-scale: 0.97;
+  --imf-radius-md: 8px;
+  --imf-shadow-overlay: 0 8px 24px rgba(17, 17, 17, 0.12);
 }
 
 * {
@@ -61,3 +104,96 @@ body {
 a {
   color: inherit;
 }
+
+/* Chiffres alignés partout où l'on compare des montants ou des dates. */
+table,
+input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus visible : anneau plein décalé, jamais supprimé sans remplaçant.
+   !important : plusieurs modules retirent l'outline au :focus des champs. */
+:focus-visible {
+  outline: 2px solid var(--imf-focus-ring) !important;
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Pas de mot isolé en dernière ligne des paragraphes. */
+p {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--imf-surface-selected);
+  color: var(--imf-ink);
+}
+
+/* Mouvement réduit : plus aucun déplacement ni changement d'échelle (les
+   animations lisent --imf-motion et --imf-press-scale), mais les fondus et
+   changements de couleur restent, en plus court : ils disent ce qui a changé.
+   Les indicateurs de chargement restent animés, lentement, dans leur module. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --imf-motion: 0;
+    --imf-press-scale: 1;
+    --imf-dur-overlay: 140ms;
+    --imf-dur-base: 140ms;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Changement de page dans un espace : fondu bref du contenu, sans déplacement,
+   pour signaler que la vue a changé sans faire attendre. */
+@keyframes imf-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.imf-page-enter {
+  /* backwards et non both : une fois finie, l'animation ne laisse aucun contexte
+     d'empilement qui enfermerait les fenêtres (position: fixed) de la page. */
+  animation: imf-page-in var(--imf-dur-base) var(--imf-ease-out) backwards;
+}
+
+/* Référence, n° de compte, n° de pièce : chasse fixe (ref). */
+.imf-ref {
+  font-family: var(--imf-font-mono);
+  font-weight: 500;
+  font-size: 0.92em;
+}
+
+/* Utilitaires d'espacement : remplacent les style={{ … }} répétés dans les
+   composants. Valeurs identiques à celles qu'ils remplacent. */
+.imf-m0 { margin: 0 !important; }
+.imf-mt-0 { margin-top: 0 !important; }
+.imf-mt-4 { margin-top: 4px !important; }
+.imf-mt-6 { margin-top: 6px !important; }
+.imf-mt-8 { margin-top: 8px !important; }
+.imf-mt-10 { margin-top: 10px !important; }
+.imf-mt-12 { margin-top: 12px !important; }
+.imf-mt-16 { margin-top: 16px !important; }
+.imf-mb-8 { margin-bottom: 8px !important; }
+.imf-mb-10 { margin-bottom: 10px !important; }
+.imf-mb-12 { margin-bottom: 12px !important; }
+.imf-gap-10 { gap: 10px !important; }
+.imf-gap-12 { gap: 12px !important; }
+.imf-hint { display: block !important; margin-top: 4px !important; }

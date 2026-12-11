@@ -35,10 +35,12 @@ function HomeInner() {
           </div>
 
           {loading ? (
-            <p className={styles.hint}>Chargement…</p>
+            <p className={styles.hint} role="status">
+              Chargement…
+            </p>
           ) : user ? (
             <div className={styles.form}>
-              <p className={styles.subtitle} style={{ margin: 0 }}>
+              <p className={`${styles.subtitle} imf-m0`}>
                 Connecté en tant que <strong>{user.displayName}</strong> (
                 {user.role}).
               </p>
@@ -57,7 +59,7 @@ function HomeInner() {
                 type="button"
                 className={styles.submit}
                 style={{
-                  background: '#fff',
+                  background: 'var(--imf-surface)',
                   color: 'var(--imf-red)',
                   border: '1px solid var(--imf-red)',
                 }}
@@ -68,7 +70,7 @@ function HomeInner() {
             </div>
           ) : (
             <div className={styles.form}>
-              <p className={styles.subtitle} style={{ margin: 0 }}>
+              <p className={`${styles.subtitle} imf-m0`}>
                 Accédez à votre espace pour traiter les dossiers crédit.
               </p>
               <Link

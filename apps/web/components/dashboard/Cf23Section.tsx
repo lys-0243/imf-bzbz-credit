@@ -511,7 +511,7 @@ export function Cf23Section({
             </tbody>
           </table>
         </div>
-        <div className={styles.detailTableBlock} style={{ marginTop: 12 }}>
+        <div className={`${styles.detailTableBlock} imf-mt-12`}>
           <h3 className={styles.detailTableTitle}>Paramètres moyenne</h3>
           <div className={styles.tableWrap}>
             <table className={styles.detailDataTable}>

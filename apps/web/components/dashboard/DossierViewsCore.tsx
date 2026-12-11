@@ -164,7 +164,7 @@ export function DossierListView({
                   onClick={() => onSelect(d.id)}
                 >
                   <td>
-                    <strong>{d.reference}</strong>
+                    <strong className="imf-ref">{d.reference}</strong>
                   </td>
                   <td>{d.client.fullName}</td>
                   <td>{d.produitLabel || d.type}</td>

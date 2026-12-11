@@ -194,8 +194,7 @@ export function Cf25Section({
           <div>
             <strong>{formatMoney(cr.chiffreAffaires, devise)}</strong>
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               Source : {CF2_CA_SOURCE_LABELS[cr.chiffreAffairesSource]}
             </span>
@@ -205,8 +204,7 @@ export function Cf25Section({
           <div>
             <strong>{formatPct(cr.margeTousProduits)}</strong>
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               Source : CF2.3 — marge brute moyenne (tous produits)
             </span>
@@ -216,8 +214,7 @@ export function Cf25Section({
           <div>
             <strong>{formatMoney(cr.cmv, devise)}</strong>
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               CA × (1 − marge retenue
               {cr.margeTousProduits != null
@@ -268,8 +265,7 @@ export function Cf25Section({
               onChange={(caisse) => patch({ caisse })}
             />
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               {(cf25.caisse ?? '').trim() === ''
                 ? `Sinon espèces CF2.2 → ${formatMoney(bilan.caisse, devise)}`
@@ -309,8 +305,7 @@ export function Cf25Section({
               onChange={(stock) => patch({ stock })}
             />
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               {(cf25.stock ?? '').trim() === ''
                 ? `Sinon stock CF2.2 → ${formatMoney(bilan.stock, devise)}`
@@ -522,8 +517,7 @@ export function Cf25Section({
               />
             </div>
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               Excel S37
               {tauxRatio != null
@@ -542,8 +536,7 @@ export function Cf25Section({
                 : '—'}
             </strong>
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               Formule de calcul :
               =(D38×(1+S37)^H38×S37)/((1+S37)^H38−1) — D38 = montant proposé,
@@ -561,8 +554,7 @@ export function Cf25Section({
               placeholder="Renseignée à l’enregistrement"
             />
             <span
-              className={styles.assignHint}
-              style={{ display: 'block', marginTop: 4 }}
+              className={`${styles.assignHint} imf-hint`}
             >
               Date et heure posées automatiquement à l’enregistrement de CF2.5
             </span>

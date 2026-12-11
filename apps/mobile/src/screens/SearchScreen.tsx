@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -8,18 +7,16 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { colors, fonts } from '@imf/assets';
 import {
-  DOSSIER_ETAT_LABELS,
-  formatMontantSouhaite,
   montantSouhaiteFromPayload,
   type DossierEtat,
   type ProduitCreditDto,
 } from '@imf/shared';
 import { api } from '../api';
 import { TAB_BAR_BASE_HEIGHT } from '../components/BottomTabBar';
+import { Chargement, ErreurAvecReessai } from '../components/Feedback';
+import { CircuitTicks, StatusBadge } from '../components/Status';
+import { c, radius, space, type } from '../theme';
 
 type DossierRow = {
   id: string;
@@ -38,6 +35,8 @@ type Props = {
   q: string;
   searchKey: number;
   bottomInset?: number;
+  /** Remonte le nombre de dossiers listés (titre de l'accueil). */
+  onCount?: (n: number) => void;
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -47,25 +46,19 @@ const TYPE_LABELS: Record<string, string> = {
   AGR: 'Crédit AGR',
 };
 
-function etatTone(etat: DossierEtat): { bg: string; fg: string } {
-  switch (etat) {
-    case 'A_DECAISSER':
-      return { bg: 'rgba(42, 178, 75, 0.15)', fg: colors.secondary.green };
-    case 'REJETE':
-      return { bg: 'rgba(154, 28, 32, 0.12)', fg: colors.primary.red };
-    default:
-      return { bg: 'rgba(40, 64, 128, 0.12)', fg: colors.primary.blue };
-  }
-}
-
 function formatUpdatedAt(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const jours = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  if (jours <= 0) return "aujourd'hui";
+  if (jours === 1) return 'hier';
+  if (jours < 7) return `il y a ${jours} j`;
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+function formatMontant(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return '—';
+  return n.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
 }
 
 export function SearchScreen({
@@ -73,6 +66,7 @@ export function SearchScreen({
   q,
   searchKey,
   bottomInset = 0,
+  onCount,
 }: Props) {
   const [rows, setRows] = useState<DossierRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -88,12 +82,14 @@ export function SearchScreen({
         `/dossiers${term.trim() ? `?q=${encodeURIComponent(term.trim())}` : ''}`,
       );
       setRows(data);
+      onCount?.(data.length);
     } catch (e: any) {
-      setError(e.message || 'Recherche impossible');
+      setError(e.message || 'Recherche impossible. Réessayez.');
     } finally {
       if (mode === 'refresh') setRefreshing(false);
       else setBusy(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onCount est un setter stable
   }, []);
 
   useEffect(() => {
@@ -104,91 +100,88 @@ export function SearchScreen({
   return (
     <View style={styles.root}>
       <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>Dossiers</Text>
+        <Text style={styles.sectionTitle}>Dossiers récents</Text>
         <Text style={styles.count}>
           {busy ? '…' : `${rows.length} résultat${rows.length === 1 ? '' : 's'}`}
         </Text>
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {busy && rows.length === 0 ? (
-        <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary.blue} />
+      {error ? (
+        <ErreurAvecReessai
+          message={error}
+          retrying={busy || refreshing}
+          onRetry={() => load(q, 'initial')}
+        />
       ) : null}
+      <Chargement busy={busy && rows.length === 0} />
       <View style={styles.listWrap}>
         <FlatList
           data={rows}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
             paddingBottom: TAB_BAR_BASE_HEIGHT + bottomInset + 24,
-            paddingHorizontal: 16,
+            paddingHorizontal: space[4],
             flexGrow: 1,
           }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => load(q, 'refresh')}
-              tintColor={colors.primary.blue}
-              colors={[colors.primary.blue]}
+              tintColor={c.brandBlue}
+              colors={[c.brandBlue]}
             />
           }
           renderItem={({ item }) => {
-            const tone = etatTone(item.etat);
             const { montantSouhaite, devise } = montantSouhaiteFromPayload(
               item.payload as Record<string, any> | null | undefined,
             );
-            const montantLabel = formatMontantSouhaite(montantSouhaite, devise);
             const produitLabel =
               item.produit?.label ||
               TYPE_LABELS[item.type || ''] ||
               item.type ||
               '—';
             return (
-              <Pressable style={styles.card} onPress={() => onOpen(item.id)}>
+              <Pressable
+                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                onPress={() => onOpen(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Dossier ${item.reference}, ${item.client.fullName}`}
+              >
                 <View style={styles.cardTop}>
-                  <View style={styles.datePill}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={14}
-                      color={colors.primary.blue}
-                    />
-                    <Text style={styles.dateText}>
-                      {formatUpdatedAt(item.updatedAt)}
-                    </Text>
-                  </View>
-                  <View style={[styles.etatPill, { backgroundColor: tone.bg }]}>
-                    <Text
-                      style={[styles.etatText, { color: tone.fg }]}
-                      numberOfLines={1}
-                    >
-                      {DOSSIER_ETAT_LABELS[item.etat] || item.etat}
-                    </Text>
-                  </View>
+                  <Text style={styles.ref} numberOfLines={1}>
+                    {item.reference}
+                  </Text>
+                  <StatusBadge etat={item.etat} />
                 </View>
 
+                <Text style={styles.amount} numberOfLines={1}>
+                  {formatMontant(montantSouhaite)}
+                  {devise ? <Text style={styles.devise}> {devise}</Text> : null}
+                </Text>
                 <Text style={styles.clientName} numberOfLines={2}>
                   {item.client.fullName}
                 </Text>
-                <Text style={styles.amount}>{montantLabel}</Text>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {produitLabel}
+                </Text>
 
-                <View style={styles.footerRow}>
-                  <View style={styles.dot} />
-                  <Text style={styles.typeLabel} numberOfLines={1}>
-                    {produitLabel}
-                  </Text>
+                <View style={styles.cardFoot}>
+                  <View style={styles.ticksWrap}>
+                    <CircuitTicks etat={item.etat} />
+                  </View>
+                  <Text style={styles.since}>{formatUpdatedAt(item.updatedAt)}</Text>
                 </View>
               </Pressable>
             );
           }}
           ListEmptyComponent={
-            !busy ? <Text style={styles.empty}>Aucun dossier</Text> : null
+            !busy && !error ? (
+              <Text style={styles.empty}>
+                {q.trim()
+                  ? 'Aucun dossier ne correspond à cette recherche.'
+                  : 'Aucun dossier pour le moment. Touchez « + » pour enregistrer une demande.'}
+              </Text>
+            ) : null
           }
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', colors.neutral.background]}
-          style={[
-            styles.bottomFade,
-            { height: TAB_BAR_BASE_HEIGHT + bottomInset + 24 },
-          ]}
         />
       </View>
     </View>
@@ -196,113 +189,57 @@ export function SearchScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.neutral.background, paddingTop: 16 },
+  root: { flex: 1, backgroundColor: c.surfacePage, paddingTop: space[5] },
   listWrap: { flex: 1 },
-  bottomFade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    alignItems: 'baseline',
+    paddingHorizontal: space[4],
+    marginBottom: space[3],
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    color: colors.neutral.text,
-  },
-  count: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: colors.neutral.textMuted,
-  },
+  sectionTitle: { ...type.overline, color: c.inkMuted },
+  count: { ...type.small, color: c.inkSubtle, fontVariant: ['tabular-nums'] },
   card: {
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 12,
-    padding: 18,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    shadowOffset: { width: 10, height: 13 },
-    elevation: 3,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
+    padding: space[4],
+    marginBottom: space[3],
   },
+  cardPressed: { backgroundColor: c.surfaceSelected },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 14,
+    gap: space[3],
+    marginBottom: space[3],
   },
-  datePill: {
+  ref: { ...type.ref, color: c.inkMuted, flexShrink: 1 },
+  amount: { ...type.numLg, color: c.ink },
+  devise: { ...type.smallStrong, color: c.inkMuted, letterSpacing: 0 },
+  clientName: { ...type.bodyStrong, color: c.ink, marginTop: space[1] },
+  meta: { ...type.small, color: c.inkMuted },
+  cardFoot: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
+    gap: space[3],
+    marginTop: space[4],
   },
-  dateText: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.neutral.textMuted,
-  },
-  etatPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    maxWidth: '48%',
-  },
-  etatText: {
-    fontFamily: fonts.semiBold,
-    fontSize: 11,
-  },
-  clientName: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    lineHeight: 28,
-    color: colors.neutral.text,
-    marginBottom: 6,
-  },
-  amount: {
-    fontFamily: fonts.semiBold,
-    fontSize: 16,
-    color: colors.primary.blue,
-    marginBottom: 14,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.primary.blue,
-  },
-  typeLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: colors.neutral.textMuted,
-    flex: 1,
-  },
+  ticksWrap: { flex: 1 },
+  since: { ...type.caption, color: c.inkSubtle },
   empty: {
+    ...type.body,
     textAlign: 'center',
-    color: colors.neutral.textHint,
-    marginTop: 24,
-    fontFamily: fonts.regular,
+    color: c.inkMuted,
+    marginTop: space[8],
+    paddingHorizontal: space[6],
   },
   error: {
-    color: colors.primary.red,
-    marginBottom: 8,
-    marginHorizontal: 16,
-    fontFamily: fonts.regular,
+    ...type.small,
+    color: c.dangerFg,
+    marginBottom: space[2],
+    marginHorizontal: space[4],
   },
 });

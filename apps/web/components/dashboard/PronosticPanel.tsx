@@ -194,7 +194,7 @@ export function PronosticPanel({
           Aucun avis n’a encore été généré pour ce dossier.
         </p>
         {regenerateBtn}
-        {error ? <p className={styles.listError}>{error}</p> : null}
+        {error ? <p className={styles.listError} role="alert">{error}</p> : null}
       </div>
     );
   }
@@ -314,7 +314,7 @@ export function PronosticPanel({
         </div>
       ) : null}
 
-      {error ? <p className={styles.listError}>{error}</p> : null}
+      {error ? <p className={styles.listError} role="alert">{error}</p> : null}
     </div>
   );
 }

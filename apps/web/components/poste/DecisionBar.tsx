@@ -142,7 +142,7 @@ export function DecisionBar({ d, onFait }: { d: DossierPoste; onFait: (etat: str
           ) : null}
 
           {approbationInstance && brouillon.pv ? (
-            <p className={s.hint} style={{ margin: 0 }}>
+            <p className={`${s.hint} imf-m0`}>
               Conditions approuvées : <strong>{money(brouillon.pv.montant, devise)}</strong> sur {brouillon.pv.dureeMois || '—'} mois
               {d.etat === 'DIRECTION'
                 ? Number(brouillon.pv.montant) > d.seuil.seuilConseilUsd
@@ -153,7 +153,7 @@ export function DecisionBar({ d, onFait }: { d: DossierPoste; onFait: (etat: str
           ) : null}
 
           {brouillon.details.length ? (
-            <p className={s.hint} style={{ margin: 0 }}>
+            <p className={`${s.hint} imf-m0`}>
               {brouillon.details.length} point(s) joint(s) :{' '}
               {brouillon.details.map((p) => p.constat).slice(0, 3).join(' · ')}
               {brouillon.details.length > 3 ? '…' : ''}{' '}

@@ -5,6 +5,7 @@ import { referenceSection, SOURCE_MANUEL_LABELS, type ExtraitManuel, type Source
 import { ApiError, apiFetch } from '../../lib/api';
 import { dateCourte, dateHeure, useApi } from '../../lib/poste';
 import s from './poste.module.css';
+import { useConfirm } from '../ConfirmDialog';
 
 type Manuel = {
   id: string;
@@ -68,14 +69,14 @@ export function RechercheManuels() {
         res.isLoading && !res.data ? (
           <div className={s.skeleton} style={{ height: 160 }} />
         ) : res.data?.length ? (
-          <div className={s.stack} style={{ gap: 12 }}>
+          <div className={`${s.stack} imf-gap-12`}>
             {res.data.map((x) => (
               <article key={x.sectionId} className={s.card}>
                 <div className={s.cardHead}>
                   <h2 className={s.cardTitle} style={{ fontSize: '0.95rem' }}>{referenceSection(x)}</h2>
                   <span className={s.chip}>{SOURCE_MANUEL_LABELS[x.source]} · v{x.version}</span>
                 </div>
-                <p className={s.quote} style={{ marginTop: 0 }}>
+                <p className={`${s.quote} imf-mt-0`}>
                   {surligner(x.contenu.length > 1400 ? `${x.contenu.slice(0, 1400)}…` : x.contenu, debounced)}
                 </p>
               </article>
@@ -102,6 +103,7 @@ export function RechercheManuels() {
 
 /** Administration des manuels (ajout, activation, suppression). */
 export function AdminManuels() {
+  const confirm = useConfirm();
   const manuels = useApi<Manuel[]>('/manuels');
   const [titre, setTitre] = useState('');
   const [source, setSource] = useState<SourceManuel>('IMF');
@@ -149,7 +151,15 @@ export function AdminManuels() {
     await manuels.mutate();
   };
   const supprimer = async (m: Manuel) => {
-    if (!window.confirm(`Supprimer définitivement « ${m.titre} » (v${m.version}) ?`)) return;
+    if (
+      !(await confirm({
+        titre: `Supprimer « ${m.titre} » (v${m.version}) ?`,
+        message: 'La suppression est définitive.',
+        confirmer: 'Supprimer',
+        danger: true,
+      }))
+    )
+      return;
     await apiFetch(`/manuels/${m.id}`, { method: 'DELETE' });
     await manuels.mutate();
   };
@@ -165,7 +175,7 @@ export function AdminManuels() {
       </div>
 
       <section className={s.card}>
-        <h2 className={s.cardTitle} style={{ marginBottom: 12 }}>Ajouter un document</h2>
+        <h2 className={`${s.cardTitle} imf-mb-12`}>Ajouter un document</h2>
         <div className={s.grid3}>
           <div className={s.field}>
             <label className={s.label} htmlFor="m-titre">Titre</label>
@@ -204,7 +214,7 @@ export function AdminManuels() {
       </section>
 
       <section className={s.card}>
-        <h2 className={s.cardTitle} style={{ marginBottom: 12 }}>Documents</h2>
+        <h2 className={`${s.cardTitle} imf-mb-12`}>Documents</h2>
         <table className={s.table}>
           <thead>
             <tr>

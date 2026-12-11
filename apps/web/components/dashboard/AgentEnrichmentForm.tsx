@@ -846,7 +846,7 @@ export function AgentEnrichmentForm({
       )}
 
       {!disabled ? (
-        <div className={styles.assignRow} style={{ marginTop: 16 }}>
+        <div className={`${styles.assignRow} imf-mt-16`}>
           <button
             type="button"
             className={`${styles.btn} ${styles.btnPrimary}`}

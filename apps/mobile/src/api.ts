@@ -22,6 +22,23 @@ export async function setToken(token: string | null) {
   else await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+/** Délai maximal d'un appel : l'API de production peut mettre ~15 s à démarrer. */
+const DELAI_MS = 45_000;
+
+export type ApiErrorKind = 'reseau' | 'delai' | 'session' | 'serveur' | 'requete';
+
+/** Erreur d'appel avec un message en français, lisible par le guichet. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly kind: ApiErrorKind,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 export async function api<T>(
   path: string,
   options: RequestInit = {},
@@ -37,7 +54,30 @@ export async function api<T>(
   }
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DELAI_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller.signal,
+    });
+  } catch (e: any) {
+    if (e?.name === 'AbortError') {
+      throw new ApiError(
+        'Le serveur ne répond pas. Vérifiez la connexion puis réessayez.',
+        'delai',
+      );
+    }
+    throw new ApiError(
+      'Pas de connexion au serveur. Vérifiez le réseau puis réessayez.',
+      'reseau',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
   const text = await res.text();
   let data: any = null;
   try {
@@ -46,11 +86,32 @@ export async function api<T>(
     data = { message: text };
   }
   if (!res.ok) {
-    let msg = `Erreur ${res.status}`;
+    if (res.status === 401) {
+      throw new ApiError(
+        typeof data?.message === 'string' && path.startsWith('/auth/')
+          ? data.message
+          : 'Votre session a expiré. Reconnectez-vous.',
+        'session',
+        401,
+      );
+    }
+    if (res.status >= 500) {
+      throw new ApiError(
+        'Le serveur a rencontré un problème. Réessayez dans un instant.',
+        'serveur',
+        res.status,
+      );
+    }
+    let msg = `La demande a été refusée (${res.status}).`;
     if (typeof data?.message === 'string') msg = data.message;
-    else if (Array.isArray(data?.message)) msg = data.message.join(', ');
-    else if (data?.issues) msg = JSON.stringify(data.issues);
-    throw new Error(msg);
+    else if (Array.isArray(data?.message)) msg = data.message.join(' ; ');
+    else if (Array.isArray(data?.issues)) {
+      msg = data.issues
+        .map((i: any) => i?.message || i?.path?.join?.('.') || '')
+        .filter(Boolean)
+        .join(' ; ') || msg;
+    }
+    throw new ApiError(msg, 'requete', res.status);
   }
   return data as T;
 }

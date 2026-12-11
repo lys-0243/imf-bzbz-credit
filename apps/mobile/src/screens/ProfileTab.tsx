@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '@imf/assets';
+import { c, radius, size, space, type } from '../theme';
 import type { DossierEtat } from '@imf/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -99,7 +99,7 @@ export function ProfileTab({ onNavigate }: Props) {
     },
     {
       key: 'alertes',
-      label: 'Notifications',
+      label: 'Alertes',
       icon: 'notifications-outline',
       onPress: () => onNavigate?.('alertes'),
     },
@@ -145,32 +145,33 @@ export function ProfileTab({ onNavigate }: Props) {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable style={styles.identity} onPress={openInfo}>
-          <UserAvatar
-            name={user.displayName}
-            size={80}
-            style={styles.avatar}
-          />
-          <Text style={styles.name} numberOfLines={2}>
-            {user.displayName}
-          </Text>
-          <Text style={styles.infoLink}>Voir mes informations ›</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${user.displayName}, ${roleLabel}. Voir mes informations`}
+          style={({ pressed }) => [styles.identity, pressed && styles.pressed]}
+          onPress={openInfo}
+        >
+          <UserAvatar name={user.displayName} size={56} />
+          <View style={styles.identityText}>
+            <Text style={styles.name} numberOfLines={2}>
+              {user.displayName}
+            </Text>
+            <Text style={styles.roleLine} numberOfLines={1}>
+              {roleLabel}
+              {user.zone?.name ? ` · ${user.zone.name}` : ''}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={c.inkSubtle} />
         </Pressable>
 
-        <View style={styles.statsRow}>
-          <StatCard
-            value={statsBusy ? '…' : total != null ? String(total) : '—'}
-            label="Dossiers"
-          />
-          <StatCard
-            value={statsBusy ? '…' : enCours != null ? String(enCours) : '—'}
-            label="En cours"
-          />
-          <StatCard value={roleLabel} label="Rôle" accent />
+        <View style={styles.stats} accessibilityRole="summary">
+          <Stat value={statsBusy ? null : total} label="dossiers enregistrés" />
+          <View style={styles.statDivider} />
+          <Stat value={statsBusy ? null : enCours} label="en cours de traitement" />
         </View>
 
         <MenuSection title="Général" items={generalItems} />
-        <MenuSection title="Support" items={supportItems} />
+        <MenuSection title="Assistance" items={supportItems} />
       </ScrollView>
 
       <Modal
@@ -179,19 +180,27 @@ export function ProfileTab({ onNavigate }: Props) {
         animationType="fade"
         onRequestClose={() => setInfoOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setInfoOpen(false)}>
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setInfoOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Fermer"
+        >
           <Pressable style={[styles.modalSheet, webSheet]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Mes informations</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">
+              Mes informations
+            </Text>
             <InfoRow label="Nom" value={user.displayName} />
-            <InfoRow label="Email" value={user.email} />
+            <InfoRow label="E-mail" value={user.email} />
             <InfoRow label="Rôle" value={roleLabel} />
             <InfoRow
               label="Zone"
               value={user.zone?.name || (user.zoneId ? user.zoneId : '—')}
             />
             <Pressable
-              style={styles.modalClose}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.modalClose, pressed && styles.pressed]}
               onPress={() => setInfoOpen(false)}
             >
               <Text style={styles.modalCloseText}>Fermer</Text>
@@ -203,27 +212,14 @@ export function ProfileTab({ onNavigate }: Props) {
   );
 }
 
-function StatCard({
-  value,
-  label,
-  accent,
-}: {
-  value: string;
-  label: string;
-  accent?: boolean;
-}) {
+/** Chiffre de registre : grand, tabulaire, sans carte. */
+function Stat({ value, label }: { value: number | null | undefined; label: string }) {
   return (
-    <View style={styles.statCard}>
-      {value === '…' ? (
-        <ActivityIndicator size="small" color={colors.primary.blue} />
+    <View style={styles.stat}>
+      {value === null ? (
+        <ActivityIndicator size="small" color={c.brandBlue} style={styles.statSpinner} />
       ) : (
-        <Text
-          style={[styles.statValue, accent && styles.statValueAccent]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {value}
-        </Text>
+        <Text style={styles.statValue}>{value ?? '—'}</Text>
       )}
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -232,48 +228,36 @@ function StatCard({
 
 function MenuSection({ title, items }: { title: string; items: MenuItem[] }) {
   return (
-    <View style={styles.menuCard}>
-      <Text style={styles.menuTitle}>{title}</Text>
-      {items.map((item, i) => (
-        <Pressable
-          key={item.key}
-          style={[
-            styles.menuRow,
-            i < items.length - 1 && styles.menuRowBorder,
-          ]}
-          onPress={item.onPress}
-        >
-          <View
-            style={[
-              styles.menuIconWrap,
-              item.destructive && styles.menuIconWrapDanger,
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <View style={styles.list}>
+        {items.map((item, i) => (
+          <Pressable
+            accessibilityRole="button"
+            key={item.key}
+            style={({ pressed }) => [
+              styles.row,
+              i < items.length - 1 && styles.rowBorder,
+              pressed && styles.pressed,
             ]}
+            onPress={item.onPress}
           >
             <Ionicons
               name={item.icon}
-              size={20}
-              color={
-                item.destructive ? colors.primary.red : colors.primary.blue
-              }
+              size={22}
+              color={item.destructive ? c.dangerFg : c.brandBlue}
             />
-          </View>
-          <Text
-            style={[
-              styles.menuLabel,
-              item.destructive && styles.menuLabelDanger,
-            ]}
-          >
-            {item.label}
-          </Text>
-          {!item.destructive ? (
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={colors.neutral.textHint}
-            />
-          ) : null}
-        </Pressable>
-      ))}
+            <Text style={[styles.rowLabel, item.destructive && styles.rowLabelDanger]}>
+              {item.label}
+            </Text>
+            {!item.destructive ? (
+              <Ionicons name="chevron-forward" size={18} color={c.inkSubtle} />
+            ) : null}
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -287,173 +271,101 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const softShadow = {
-  shadowColor: '#000',
-  shadowOpacity: 0.05,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
-};
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.neutral.background },
-  scroll: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
+  root: { flex: 1, backgroundColor: c.surfacePage },
+  scroll: { paddingTop: space[4] },
+  pressed: { backgroundColor: c.surfaceSelected },
   identity: {
-    alignItems: 'center',
-    marginBottom: 20,
-    paddingVertical: 8,
-  },
-  avatar: {
-    marginBottom: 14,
-    borderColor: colors.primary.blue,
-    borderWidth: 2,
-  },
-  name: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    color: colors.neutral.text,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  infoLink: {
-    fontFamily: fonts.medium,
-    fontSize: 14,
-    color: colors.neutral.textMuted,
-    textAlign: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 18,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 18,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 84,
-    ...softShadow,
-  },
-  statValue: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    color: colors.neutral.text,
-    marginBottom: 4,
-  },
-  statValueAccent: {
-    color: colors.primary.blue,
-    fontSize: 16,
-  },
-  statLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: colors.neutral.textMuted,
-  },
-  menuCard: {
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 4,
-    marginBottom: 14,
-    ...softShadow,
-  },
-  menuTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    color: colors.neutral.text,
-    marginBottom: 4,
-    paddingHorizontal: 4,
-  },
-  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    gap: 12,
+    gap: space[4],
+    minHeight: 88,
+    paddingHorizontal: space[4],
+    paddingVertical: space[4],
+    backgroundColor: c.surface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: c.borderSubtle,
   },
-  menuRowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ececec',
+  identityText: { flex: 1, gap: 2 },
+  name: { ...type.subtitle, color: c.ink },
+  roleLine: { ...type.small, color: c.inkMuted },
+  stats: {
+    flexDirection: 'row',
+    marginTop: space[4],
+    paddingHorizontal: space[4],
+    paddingVertical: space[4],
+    backgroundColor: c.surface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: c.borderSubtle,
   },
-  menuIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: 'rgba(40, 64, 128, 0.1)',
+  stat: { flex: 1, gap: space[1] },
+  statSpinner: { alignSelf: 'flex-start', height: 28 },
+  statValue: { ...type.numLg, color: c.ink },
+  statLabel: { ...type.small, color: c.inkMuted },
+  statDivider: { width: 1, backgroundColor: c.borderSubtle, marginHorizontal: space[4] },
+  section: { marginTop: space[6] },
+  sectionTitle: {
+    ...type.overline,
+    color: c.inkMuted,
+    paddingHorizontal: space[4],
+    marginBottom: space[2],
+  },
+  list: {
+    backgroundColor: c.surface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: c.borderSubtle,
+  },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: space[4],
+    minHeight: size.touchMin + 8,
+    paddingHorizontal: space[4],
   },
-  menuIconWrapDanger: {
-    backgroundColor: 'rgba(154, 28, 32, 0.1)',
-  },
-  menuLabel: {
-    flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
-  },
-  menuLabelDanger: {
-    color: colors.primary.red,
-  },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: c.borderSubtle },
+  rowLabel: { ...type.body, color: c.ink, flex: 1 },
+  rowLabelDanger: { color: c.dangerFg },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(17, 24, 48, 0.55)',
   },
   modalSheet: {
-    backgroundColor: colors.neutral.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 28,
+    backgroundColor: c.surface,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    paddingHorizontal: space[6],
+    paddingTop: space[3],
+    paddingBottom: space[8],
   },
   modalHandle: {
     alignSelf: 'center',
     width: 40,
     height: 4,
-    borderRadius: 2,
-    backgroundColor: '#d8d8d8',
-    marginBottom: 12,
+    borderRadius: radius.xs,
+    backgroundColor: c.borderControl,
+    marginBottom: space[4],
   },
-  modalTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 18,
-    color: colors.neutral.text,
-    marginBottom: 8,
-  },
+  modalTitle: { ...type.section, color: c.ink, marginBottom: space[4] },
   infoRow: {
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ececec',
+    paddingVertical: space[3],
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderSubtle,
+    gap: 2,
   },
-  infoLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: colors.neutral.textMuted,
-    marginBottom: 4,
-  },
-  infoValue: {
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
-  },
+  infoLabel: { ...type.overline, color: c.inkMuted },
+  infoValue: { ...type.body, color: c.ink },
   modalClose: {
-    marginTop: 18,
-    backgroundColor: colors.primary.blue,
-    borderRadius: 28,
-    paddingVertical: 14,
+    marginTop: space[6],
+    minHeight: size.touchMin,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: c.borderControl,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalCloseText: {
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 15,
-  },
+  modalCloseText: { ...type.bodyStrong, color: c.brandBlue },
 });

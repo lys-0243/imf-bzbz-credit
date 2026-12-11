@@ -159,11 +159,11 @@ export function Cf24Section({
             </tbody>
           </table>
         </div>
-        <p className={styles.assignHint} style={{ marginTop: 10 }}>
+        <p className={`${styles.assignHint} imf-mt-10`}>
           Valeurs prises automatiquement depuis CF2.5 (mensualité, prêt, CMV,
           capacité, bilan) ; Σ gages depuis la CF5.1.
         </p>
-        <div className={styles.tableWrap} style={{ marginTop: 8 }}>
+        <div className={`${styles.tableWrap} imf-mt-8`}>
           <table className={`${styles.detailDataTable} ${styles.cf1FormTable}`}>
             <tbody>
               <tr>

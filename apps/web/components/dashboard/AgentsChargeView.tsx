@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiFetch } from '../../lib/api';
 import { dashStyles as styles } from './DashboardShell';
+import { PageError, PageLoading } from './PageState';
 
 type AgentDossier = {
   id: string;
@@ -52,9 +54,12 @@ export function AgentsChargeView() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setLoading(true);
+      setError(null);
       try {
         const data = await apiFetch<AgentOption[]>('/affectation/agents');
         if (!cancelled) {
@@ -72,15 +77,17 @@ export function AgentsChargeView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [essai]);
 
   return (
     <div>
       <h1 className={styles.pageTitle}>Agents</h1>
       <p className={styles.assignHint}>Charge et dossiers en cours par agent (toutes zones).</p>
 
-      {error ? <p className={styles.listError}>{error}</p> : null}
-      {loading ? <p className={styles.itemMeta}>Chargement…</p> : null}
+      {error ? (
+        <PageError title="Agents indisponibles" message={error} onRetry={() => setEssai((n) => n + 1)} compact />
+      ) : null}
+      {loading ? <PageLoading title="Chargement des agents" compact /> : null}
 
       {!loading && !error && agents.length === 0 ? (
         <div className={styles.emptyState}>
@@ -146,7 +153,13 @@ export function AgentsChargeView() {
                                     onClick={() => router.push(`/responsable-credit/${d.id}`)}
                                   >
                                     <td>
-                                      <strong>{d.reference}</strong>
+                                      <Link
+                                        href={`/responsable-credit/${d.id}`}
+                                        className={`${styles.rowLink} imf-ref`}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        {d.reference}
+                                      </Link>
                                     </td>
                                     <td>{d.client.fullName}</td>
                                     <td>{d.produitLabel || d.type}</td>

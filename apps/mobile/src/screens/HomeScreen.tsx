@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { BlurTargetView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@imf/assets';
 import type { ProduitCreditDto } from '@imf/shared';
@@ -35,7 +34,6 @@ const COMPACT_TITLES: Record<Exclude<HomeTab, 'home'>, string> = {
 export function HomeScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
-  const blurTargetRef = useRef<View | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [registerProduit, setRegisterProduit] =
     useState<ProduitCreditDto | null>(null);
@@ -43,6 +41,7 @@ export function HomeScreen() {
   const [activeTab, setActiveTab] = useState<HomeTab>('home');
   const [q, setQ] = useState('');
   const [searchKey, setSearchKey] = useState(0);
+  const [dossierCount, setDossierCount] = useState<number | null>(null);
 
   const userId = user?.id;
   const [alertes, setAlertes] = useState<Alerte[]>([]);
@@ -98,6 +97,42 @@ export function HomeScreen() {
 
   const unreadCount = alertes.filter((a) => isNonLue(a, vuesJusqua)).length;
 
+  // Bouton Retour d'Android : ferme d'abord ce qui est ouvert, dans l'ordre
+  // inverse de l'ouverture, au lieu de quitter l'application.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (typeModal) {
+        setTypeModal(false);
+        return true;
+      }
+      if (registerProduit) {
+        Alert.alert(
+          'Abandonner la demande ?',
+          'Les informations saisies pour ce client seront perdues.',
+          [
+            { text: 'Continuer la saisie', style: 'cancel' },
+            {
+              text: 'Abandonner',
+              style: 'destructive',
+              onPress: () => setRegisterProduit(null),
+            },
+          ],
+        );
+        return true;
+      }
+      if (detailId) {
+        setDetailId(null);
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [typeModal, registerProduit, detailId, activeTab]);
+
   if (registerProduit) {
     return (
       <View style={styles.root}>
@@ -122,7 +157,7 @@ export function HomeScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <BlurTargetView ref={blurTargetRef} style={styles.blurTarget}>
+      <View style={styles.blurTarget}>
         {detailId ? (
           <DetailScreen
             id={detailId}
@@ -135,6 +170,7 @@ export function HomeScreen() {
               <HomeHeader
                 displayName={displayName}
                 variant="home"
+                dossierCount={dossierCount}
                 searchQuery={q}
                 onChangeSearch={setQ}
                 onSubmitSearch={() => setSearchKey((k) => k + 1)}
@@ -162,6 +198,7 @@ export function HomeScreen() {
                   q={q}
                   searchKey={searchKey}
                   bottomInset={listBottomInset}
+                  onCount={setDossierCount}
                 />
               ) : null}
               {activeTab === 'alertes' ? (
@@ -190,12 +227,12 @@ export function HomeScreen() {
             setActiveTab(tab);
           }}
           onNouveau={() => setTypeModal(true)}
+          unreadCount={unreadCount}
         />
-      </BlurTargetView>
+      </View>
 
       <CreditTypeSheet
         visible={typeModal}
-        blurTarget={blurTargetRef}
         onClose={() => setTypeModal(false)}
         onConfirm={(produit) => {
           setTypeModal(false);

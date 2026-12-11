@@ -7,8 +7,29 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, fonts } from '@imf/assets';
+import { c, radius, size, space, type } from '../theme';
 import { OptionsSheet } from './OptionsSheet';
+import { appui } from '../motion';
+
+/** Libellé toujours visible au-dessus du champ (le texte d'exemple disparaît à la saisie). */
+function FieldLabel({ label, required }: { label: string; required?: boolean }) {
+  return (
+    <Text
+      style={styles.label}
+      accessible={false}
+      importantForAccessibility="no"
+      maxFontSizeMultiplier={1.4}
+    >
+      {label}
+      {required ? <Text style={styles.labelReq}> *</Text> : null}
+    </Text>
+  );
+}
+
+/** Nom lu par les lecteurs d'écran, avec la mention « obligatoire ». */
+function nomAccessible(label: string, required?: boolean) {
+  return required ? `${label}, obligatoire` : label;
+}
 
 export function Field({
   label,
@@ -32,22 +53,22 @@ export function Field({
   autoCorrect?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
-  const ph = placeholder ?? (required ? `${label} *` : label);
   return (
     <View style={styles.field}>
+      <FieldLabel label={label} required={required} />
       <TextInput
         style={[styles.input, focused && styles.inputFocused]}
         value={value}
         onChangeText={onChangeText}
-        placeholder={ph}
-        placeholderTextColor={colors.neutral.placeholder}
+        placeholder={placeholder}
+        placeholderTextColor={c.inkSubtle}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}
         autoCorrect={autoCorrect}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        accessibilityLabel={label}
+        accessibilityLabel={nomAccessible(label, required)}
       />
     </View>
   );
@@ -79,17 +100,14 @@ export function MoneyField({
         ? `${currency} ${value}`
         : '';
 
-  const ph = required ? `${label} *` : label;
-
   return (
     <View style={styles.field}>
+      <FieldLabel label={label} required={required} />
       <TextInput
         style={[styles.input, focused && styles.inputFocused]}
         value={shown}
         keyboardType="numeric"
-        placeholder={ph}
-        placeholderTextColor={colors.neutral.placeholder}
-        accessibilityLabel={label}
+        accessibilityLabel={nomAccessible(label, required)}
         onFocus={() => {
           setFocused(true);
           setDraft(value != null && value > 0 ? String(value) : '');
@@ -152,17 +170,14 @@ export function DurationField({
         ? `${value} ${unitLabel(value)}`
         : '';
 
-  const ph = required ? `${label} *` : label;
-
   return (
     <View style={styles.field}>
+      <FieldLabel label={label} required={required} />
       <TextInput
         style={[styles.input, focused && styles.inputFocused]}
         value={shown}
         keyboardType="numeric"
-        placeholder={ph}
-        placeholderTextColor={colors.neutral.placeholder}
-        accessibilityLabel={label}
+        accessibilityLabel={nomAccessible(label, required)}
         onFocus={() => {
           setFocused(true);
           setDraft(value != null && value > 0 ? String(value) : '');
@@ -208,8 +223,8 @@ function FlatSwitch({
   const [a, b] = options;
   return (
     <View style={styles.flatSwitch} accessibilityLabel={accessibilityLabel}>
-      <Pressable
-        style={[styles.flatHalf, value === a && styles.flatHalfOn]}
+      <Pressable accessibilityRole="button"
+        style={({ pressed }) => [[styles.flatHalf, value === a && styles.flatHalfOn], pressed && appui.bouton]}
         onPress={() => onChange(a)}
       >
         <Text
@@ -220,8 +235,8 @@ function FlatSwitch({
         </Text>
       </Pressable>
       <View style={styles.flatDivider} />
-      <Pressable
-        style={[styles.flatHalf, value === b && styles.flatHalfOn]}
+      <Pressable accessibilityRole="button"
+        style={({ pressed }) => [[styles.flatHalf, value === b && styles.flatHalfOn], pressed && appui.bouton]}
         onPress={() => onChange(b)}
       >
         <Text
@@ -240,6 +255,7 @@ export function SelectField({
   value,
   options,
   onChange,
+  required,
 }: {
   label: string;
   value: string;
@@ -250,6 +266,7 @@ export function SelectField({
   if (options.length === 2) {
     return (
       <View style={styles.field}>
+        <FieldLabel label={label} required={required} />
         <FlatSwitch
           value={value}
           options={options}
@@ -262,12 +279,13 @@ export function SelectField({
 
   return (
     <View style={styles.field}>
+      <FieldLabel label={label} required={required} />
       <View style={styles.chips}>
         {options.map((o) => (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={o}
             onPress={() => onChange(o)}
-            style={[styles.chip, value === o && styles.chipOn]}
+            style={({ pressed }) => [styles.chip, value === o && styles.chipOn, pressed && appui.bouton]}
             accessibilityLabel={`${label}: ${o}`}
           >
             <Text style={[styles.chipText, value === o && styles.chipTextOn]}>
@@ -303,15 +321,16 @@ export function ListSelectField({
   searchPlaceholder?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const ph = placeholder ?? (required ? `${label} *` : label);
+  const ph = placeholder ?? 'Choisir';
 
   return (
     <View style={styles.field}>
+      <FieldLabel label={label} required={required} />
       <Pressable
-        style={[styles.listTrigger, open && styles.inputFocused]}
+        style={({ pressed }) => [[styles.listTrigger, open && styles.inputFocused], pressed && appui.ligne]}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={`${nomAccessible(label, required)} : ${value || 'non renseigné'}`}
       >
         <Text
           style={value ? styles.listTriggerValue : styles.listTriggerPlaceholder}
@@ -319,7 +338,7 @@ export function ListSelectField({
         >
           {value || ph}
         </Text>
-        <Ionicons name="chevron-down" size={18} color={colors.neutral.textMuted} />
+        <Ionicons name="chevron-down" size={18} color={c.inkMuted} />
       </Pressable>
 
       <OptionsSheet
@@ -355,117 +374,112 @@ export function Section({
   );
 }
 
-const softShadow = {
-  shadowColor: '#000',
-  shadowOpacity: 0.03,
-  shadowRadius: 5,
-  shadowOffset: { width: 0, height: 2 },
-  elevation: 1,
-} as const;
-
 const styles = StyleSheet.create({
-  field: { marginBottom: 14 },
+  field: { marginBottom: space[3] },
+  label: {
+    ...type.smallStrong,
+    color: c.ink,
+    marginBottom: space[1],
+  },
+  labelReq: { color: c.dangerFg },
   input: {
+    ...type.body,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    minHeight: 58,
-    backgroundColor: colors.neutral.surface,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
-    ...softShadow,
+    borderColor: c.borderControl,
+    borderRadius: radius.sm,
+    paddingHorizontal: space[4],
+    minHeight: size.controlMobile + 4,
+    backgroundColor: c.surface,
+    color: c.ink,
   },
   inputFocused: {
-    borderColor: colors.primary.blue,
+    borderColor: c.focusRing,
+    borderWidth: 2,
+    paddingHorizontal: space[4] - 1,
   },
   flatSwitch: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    minHeight: 58,
-    borderRadius: 28,
-    backgroundColor: '#eeeeee',
+    minHeight: size.controlMobile + 4,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: c.borderControl,
+    backgroundColor: c.surface,
     overflow: 'hidden',
   },
   flatHalf: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: space[2],
   },
   flatHalfOn: {
-    backgroundColor: colors.neutral.surface,
+    backgroundColor: c.brandBlue,
   },
   flatDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    marginVertical: 12,
+    width: 1,
+    backgroundColor: c.borderControl,
   },
   flatText: {
-    fontFamily: fonts.medium,
-    fontSize: 15,
-    color: colors.neutral.placeholder,
+    ...type.body,
+    color: c.inkMuted,
     textAlign: 'center',
   },
   flatTextOn: {
-    color: colors.primary.blue,
-    fontFamily: fonts.semiBold,
+    color: c.inkOnBrand,
+    fontFamily: type.bodyStrong.fontFamily,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   chip: {
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    minHeight: 48,
+    borderColor: c.borderControl,
+    borderRadius: radius.sm,
+    paddingHorizontal: space[4],
+    minHeight: size.touchMin,
     justifyContent: 'center',
-    backgroundColor: colors.neutral.surface,
-    ...softShadow,
+    backgroundColor: c.surface,
   },
   chipOn: {
-    backgroundColor: colors.primary.blue,
-    borderColor: colors.primary.blue,
+    backgroundColor: c.brandBlue,
+    borderColor: c.brandBlue,
   },
   chipText: {
-    fontFamily: fonts.medium,
-    fontSize: 15,
-    color: colors.neutral.text,
+    ...type.body,
+    color: c.ink,
   },
-  chipTextOn: { color: '#fff', fontFamily: fonts.semiBold },
+  chipTextOn: { color: c.inkOnBrand, fontFamily: type.bodyStrong.fontFamily },
   listTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    minHeight: 58,
-    backgroundColor: colors.neutral.surface,
-    gap: 8,
-    ...softShadow,
+    borderColor: c.borderControl,
+    borderRadius: radius.sm,
+    paddingHorizontal: space[4],
+    minHeight: size.controlMobile + 4,
+    backgroundColor: c.surface,
+    gap: space[2],
   },
   listTriggerValue: {
+    ...type.body,
     flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
+    color: c.ink,
   },
   listTriggerPlaceholder: {
+    ...type.body,
     flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.placeholder,
+    color: c.inkSubtle,
   },
   section: {
-    marginBottom: 8,
+    marginBottom: space[2],
   },
   sectionTitle: {
-    fontSize: 15,
-    fontFamily: fonts.semiBold,
-    marginBottom: 14,
-    color: colors.neutral.textMuted,
+    ...type.overline,
+    color: c.inkMuted,
+    marginTop: space[2],
+    marginBottom: space[3],
+    paddingBottom: space[2],
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderSubtle,
   },
 });

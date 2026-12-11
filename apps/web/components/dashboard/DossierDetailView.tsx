@@ -22,6 +22,7 @@ import {
   pretPrecedentDuPayload,
 } from '@imf/shared';
 import { getApiUrl, getToken } from '../../lib/api';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { PiecePreview, type PreviewPiece } from '../documents/PiecePreview';
 import { Cf2Panel } from './Cf2Panel';
 import {
@@ -655,12 +656,16 @@ function SideDrawer({
   onClose: () => void;
   children: ReactNode;
 }) {
+  // Échap est déjà géré par la vue (ferme aussi le menu flottant) : pas de onClose ici.
+  const ref = useDialogFocus(true);
   return (
-    <div className={styles.actionsDrawerRoot} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={ref} className={styles.actionsDrawerRoot} role="dialog" aria-modal="true" aria-label={title}>
       <button
         type="button"
         className={styles.actionsDrawerBackdrop}
         aria-label="Fermer"
+        data-dialog-backdrop
+        tabIndex={-1}
         onClick={onClose}
       />
       <aside className={`${styles.detailAside} ${wide ? styles.detailAsideWide : ''}`}>
@@ -755,6 +760,11 @@ export function DossierDetailView({
   } | null>(null);
   const [avisText, setAvisText] = useState('');
   const [avisBusy, setAvisBusy] = useState(false);
+  const avisBusyRef = useRef(false);
+  avisBusyRef.current = avisBusy;
+  const avisDialogRef = useDialogFocus(avisTarget !== null, () => {
+    if (!avisBusyRef.current) setAvisTarget(null);
+  });
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const replaceKindRef = useRef<string | null>(null);
   const tabsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1602,11 +1612,13 @@ export function DossierDetailView({
             type="button"
             className={styles.avisModalBackdrop}
             aria-label="Fermer"
+            tabIndex={-1}
             onClick={() => {
               if (!avisBusy) setAvisTarget(null);
             }}
           />
           <div
+            ref={avisDialogRef}
             className={styles.avisModalPanel}
             role="dialog"
             aria-modal="true"
@@ -1615,7 +1627,7 @@ export function DossierDetailView({
             <h3 id="avis-doc-title" className={styles.avisModalTitle}>
               Quel est votre avis sur le document « {avisTarget.label} » ?
             </h3>
-            <p className={styles.avisModalHint}>
+            <p id="avis-doc-hint" className={styles.avisModalHint}>
               Ex. non requis, n’existe pas, non fourni par le client, autre
               motif…
             </p>
@@ -1624,6 +1636,8 @@ export function DossierDetailView({
               value={avisText}
               rows={5}
               disabled={avisBusy}
+              aria-labelledby="avis-doc-title"
+              aria-describedby="avis-doc-hint"
               placeholder="Saisissez votre avis…"
               onChange={(e) => setAvisText(e.target.value)}
             />

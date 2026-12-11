@@ -1,24 +1,24 @@
-import React, { useEffect, useRef, useState, type RefObject } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '@imf/assets';
+import { c } from '../theme';
 import {
   formatProduitBornesHint,
   type ProduitCreditDto,
 } from '@imf/shared';
 import { api } from '../api';
+import { appui, fermerFeuille, ouvrirFeuille, useReduceMotion } from '../motion';
 
 const SHEET_SLIDE = Math.round(Dimensions.get('window').height * 0.7);
 
@@ -36,14 +36,12 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onConfirm: (produit: ProduitCreditDto) => void;
-  blurTarget?: RefObject<View | null>;
 };
 
 export function CreditTypeSheet({
   visible,
   onClose,
   onConfirm,
-  blurTarget,
 }: Props) {
   const insets = useSafeAreaInsets();
   const [produits, setProduits] = useState<ProduitCreditDto[]>([]);
@@ -51,6 +49,7 @@ export function CreditTypeSheet({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const reduit = useReduceMotion();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const sheetTranslate = useRef(new Animated.Value(SHEET_SLIDE)).current;
 
@@ -83,38 +82,14 @@ export function CreditTypeSheet({
       backdropOpacity.setValue(0);
       sheetTranslate.setValue(SHEET_SLIDE);
       requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(backdropOpacity, {
-            toValue: 1,
-            duration: 360,
-            useNativeDriver: true,
-          }),
-          Animated.spring(sheetTranslate, {
-            toValue: 0,
-            damping: 22,
-            stiffness: 220,
-            mass: 0.9,
-            useNativeDriver: true,
-          }),
-        ]).start();
+        ouvrirFeuille(backdropOpacity, sheetTranslate, reduit).start();
       });
     } else if (mounted) {
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 240,
-          useNativeDriver: true,
-        }),
-        Animated.timing(sheetTranslate, {
-          toValue: SHEET_SLIDE,
-          duration: 260,
-          useNativeDriver: true,
-        }),
-      ]).start(({ finished }) => {
+      fermerFeuille(backdropOpacity, sheetTranslate, SHEET_SLIDE, reduit).start(({ finished }) => {
         if (finished) setMounted(false);
       });
     }
-  }, [visible, mounted, backdropOpacity, sheetTranslate]);
+  }, [visible, mounted, backdropOpacity, sheetTranslate, reduit]);
 
   if (!mounted) return null;
 
@@ -125,19 +100,13 @@ export function CreditTypeSheet({
       <Animated.View
         style={[styles.backdropWrap, { opacity: backdropOpacity }]}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
-          <BlurView
-            intensity={48}
-            tint="dark"
-            style={StyleSheet.absoluteFill}
-            {...(Platform.OS === 'android' && blurTarget
-              ? {
-                  blurTarget,
-                  blurMethod: 'dimezisBlurView' as const,
-                }
-              : {})}
-          />
-          <View style={styles.dim} pointerEvents="none" />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Fermer la fenêtre"
+        >
+          <View style={styles.scrim} pointerEvents="none" />
         </Pressable>
       </Animated.View>
 
@@ -156,8 +125,9 @@ export function CreditTypeSheet({
           <View style={styles.headerSpacer} />
           <Text style={styles.title}>Nouveau dossier</Text>
           <Pressable
-            style={styles.closeBtn}
+            style={({ pressed }) => [styles.closeBtn, pressed && appui.bouton]}
             onPress={onClose}
+            accessibilityRole="button"
             accessibilityLabel="Fermer"
           >
             <Ionicons name="close" size={20} color={colors.neutral.textMuted} />
@@ -184,7 +154,9 @@ export function CreditTypeSheet({
               return (
                 <Pressable
                   key={p.id}
-                  style={[styles.option, active && styles.optionActive]}
+                  style={({ pressed }) => [[styles.option, active && styles.optionActive], pressed && appui.ligne]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
                   onPress={() => setSelectedId(p.id)}
                 >
                   <View
@@ -196,7 +168,7 @@ export function CreditTypeSheet({
                     <Ionicons
                       name={iconForProduit(p)}
                       size={22}
-                      color={active ? '#fff' : colors.primary.blue}
+                      color={active ? c.inkOnBrand : colors.primary.blue}
                     />
                   </View>
                   <View style={styles.optionText}>
@@ -225,14 +197,16 @@ export function CreditTypeSheet({
         )}
 
         <Pressable
-          style={[styles.cta, !selected && styles.ctaDisabled]}
+          style={({ pressed }) => [[styles.cta, !selected && styles.ctaDisabled], pressed && appui.bouton]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !selected }}
           disabled={!selected}
           onPress={() => {
             if (!selected) return;
             onConfirm(selected);
           }}
         >
-          <Text style={styles.ctaText}>Continuer</Text>
+          <Text style={[styles.ctaText, !selected && styles.ctaTextDisabled]}>Continuer</Text>
         </Pressable>
       </Animated.View>
     </View>
@@ -240,6 +214,8 @@ export function CreditTypeSheet({
 }
 
 const styles = StyleSheet.create({
+  // Voile uni plutôt qu'un flou : le flou natif coûte cher sur Android d'entrée de gamme.
+  scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17, 24, 48, 0.55)' },
   root: {
     ...StyleSheet.absoluteFill,
     justifyContent: 'flex-end',
@@ -254,8 +230,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.neutral.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
     paddingHorizontal: 20,
     paddingTop: 10,
     maxHeight: '85%',
@@ -265,7 +241,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#d8d8d8',
+    backgroundColor: c.borderSubtle,
     marginBottom: 8,
   },
   header: {
@@ -282,10 +258,10 @@ const styles = StyleSheet.create({
     color: colors.neutral.text,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f0f0f0',
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: c.surfaceSunken,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -307,20 +283,20 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: '#f6f6f6',
+    borderRadius: 4,
+    backgroundColor: c.surfaceSunken,
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
   optionActive: {
-    backgroundColor: 'rgba(40, 64, 128, 0.06)',
+    backgroundColor: c.surfaceSelected,
     borderColor: colors.primary.blue,
   },
   optionIcon: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(40, 64, 128, 0.1)',
+    borderRadius: 8,
+    backgroundColor: c.surfaceSelected,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -361,22 +337,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary.blue,
   },
   cta: {
-    backgroundColor: colors.primary.blue,
-    borderRadius: 28,
+    backgroundColor: c.brandBlue,
+    borderRadius: 4,
     paddingVertical: 16,
     alignItems: 'center',
   },
+  // Désactivé : fond gris et texte foncé, lisible même au soleil (5,8:1).
   ctaDisabled: {
-    opacity: 0.4,
+    backgroundColor: c.surfaceSunken,
+  },
+  ctaTextDisabled: {
+    color: c.inkMuted,
   },
   ctaText: {
-    color: '#fff',
+    color: c.inkOnBrand,
     fontFamily: fonts.bold,
     fontSize: 16,
   },
   error: {
     textAlign: 'center',
-    color: '#b00020',
+    color: c.dangerFg,
     fontFamily: fonts.regular,
     marginVertical: 16,
   },

@@ -399,7 +399,7 @@ export function Cf22Section({
             </tbody>
           </table>
         </div>
-        <p className={styles.assignHint} style={{ marginTop: 10 }}>
+        <p className={`${styles.assignHint} imf-mt-10`}>
           Total stock : <strong>{formatMoney(stockTotal, devise)}</strong>
         </p>
       </div>
@@ -428,7 +428,7 @@ export function Cf22Section({
         <h3 className={styles.detailTableTitle}>
           2.3.1 Ventes journalières (min. & max.)
         </h3>
-        <div className={styles.tableWrap} style={{ marginBottom: 12 }}>
+        <div className={`${styles.tableWrap} imf-mb-12`}>
           <table className={`${styles.detailDataTable} ${styles.cf1FormTable}`}>
             <tbody>
               <FormRow label="Nombre de jours ouvrables par mois">
@@ -490,7 +490,7 @@ export function Cf22Section({
             </tbody>
           </table>
         </div>
-        <p className={styles.assignHint} style={{ marginTop: 10 }}>
+        <p className={`${styles.assignHint} imf-mt-10`}>
           Total semaine : <strong>{formatMoney(hebdo, devise)}</strong>
           {' · '}
           Ventes mensuelles (semaine × 4) :{' '}
@@ -574,7 +574,7 @@ export function Cf22Section({
             </tbody>
           </table>
         </div>
-        <div className={styles.tableWrap} style={{ marginTop: 12 }}>
+        <div className={`${styles.tableWrap} imf-mt-12`}>
           <table className={`${styles.detailDataTable} ${styles.cf1FormTable}`}>
             <tbody>
               <FormRow label="Vente journalière prévue pour aujourd’hui">
@@ -591,7 +591,7 @@ export function Cf22Section({
             </tbody>
           </table>
         </div>
-        <p className={styles.assignHint} style={{ marginTop: 8 }}>
+        <p className={`${styles.assignHint} imf-mt-8`}>
           Formule : (somme des 3 derniers jours + vente prévue aujourd’hui) ÷ 4
           × jours ouvrables
         </p>
@@ -635,7 +635,7 @@ export function Cf22Section({
           ) : null}
         </div>
         {cf22.achats.length === 0 ? (
-          <p className={styles.descenteCardHint} style={{ margin: 0 }}>
+          <p className={`${styles.descenteCardHint} imf-m0`}>
             Aucun achat — ajoutez un produit principal si besoin.
           </p>
         ) : (
@@ -748,7 +748,7 @@ export function Cf22Section({
             </table>
           </div>
         )}
-        <p className={styles.assignHint} style={{ marginTop: 10 }}>
+        <p className={`${styles.assignHint} imf-mt-10`}>
           Total achats mensuels :{' '}
           <strong>{formatMoney(totalAchats, devise)}</strong>
           {' · '}

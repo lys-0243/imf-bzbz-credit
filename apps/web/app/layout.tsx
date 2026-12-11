@@ -2,7 +2,17 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Providers } from '../components/Providers';
 import { SITE_DESCRIPTION, SITE_NAME } from '../lib/seo';
+import { IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
+
+// Chasse fixe des références : téléchargée au build et servie par l'app,
+// sans requête vers Google au chargement.
+const plexMono = IBM_Plex_Mono({
+  weight: ['400', '500'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--imf-font-plex-mono',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -56,7 +66,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={plexMono.variable}>
       <body>
         <Providers>{children}</Providers>
       </body>

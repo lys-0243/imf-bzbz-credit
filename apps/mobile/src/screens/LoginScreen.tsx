@@ -15,6 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, images } from '@imf/assets';
 import { useAuth } from '../auth';
 import { Field, Section } from '../components/Form';
+import { MESSAGE_LENT, useLent } from '../components/Feedback';
+import { c, type } from '../theme';
+import { appui } from '../motion';
 
 export function LoginScreen() {
   const { login } = useAuth();
@@ -26,6 +29,7 @@ export function LoginScreen() {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const lent = useLent(busy);
 
   const onSubmit = async () => {
     setBusy(true);
@@ -88,7 +92,7 @@ export function LoginScreen() {
                 accessibilityLabel="Mot de passe"
               />
               <Pressable
-                style={styles.eyeBtn}
+                style={({ pressed }) => [styles.eyeBtn, pressed && appui.bouton]}
                 onPress={() => setShowPassword((v) => !v)}
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -108,19 +112,24 @@ export function LoginScreen() {
           </View>
         </Section>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
 
         <Pressable
-          style={[styles.btn, busy && styles.btnDisabled]}
+          style={({ pressed }) => [[styles.btn, busy && styles.btnDisabled], pressed && appui.bouton]}
           onPress={onSubmit}
           disabled={busy}
         >
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={c.inkOnBrand} />
           ) : (
             <Text style={styles.btnText}>Se connecter</Text>
           )}
         </Pressable>
+        {lent ? <Text style={styles.lent}>{MESSAGE_LENT}</Text> : null}
 
       </KeyboardAwareScrollView>
     </View>
@@ -129,13 +138,14 @@ export function LoginScreen() {
 
 const softShadow = {
   shadowColor: '#000',
-  shadowOpacity: 0.03,
+  shadowOpacity: 0,
   shadowRadius: 5,
   shadowOffset: { width: 0, height: 2 },
-  elevation: 1,
+  elevation: 0,
 } as const;
 
 const styles = StyleSheet.create({
+  lent: { ...type.small, color: c.inkMuted, textAlign: 'center', marginTop: 12 },
   root: {
     flex: 1,
     backgroundColor: colors.neutral.background,
@@ -171,8 +181,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 16,
+    borderColor: c.borderControl,
+    borderRadius: 4,
     minHeight: 58,
     backgroundColor: colors.neutral.surface,
     paddingLeft: 18,
@@ -195,7 +205,7 @@ const styles = StyleSheet.create({
   },
   btn: {
     backgroundColor: colors.primary.blue,
-    borderRadius: 28,
+    borderRadius: 4,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
@@ -203,12 +213,12 @@ const styles = StyleSheet.create({
   },
   btnDisabled: { opacity: 0.6 },
   btnText: {
-    color: '#fff',
+    color: c.inkOnBrand,
     fontFamily: fonts.bold,
     fontSize: 16,
   },
   error: {
-    color: '#b00020',
+    color: c.dangerFg,
     fontFamily: fonts.regular,
     marginBottom: 12,
   },

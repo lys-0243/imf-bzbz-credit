@@ -39,11 +39,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.secondary.yellow,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.55)',
   },
   text: {
     fontFamily: fonts.bold,
-    color: colors.primary.blue,
+    color: colors.gradient.sidebar.darkest,
   },
 });

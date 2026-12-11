@@ -24,7 +24,7 @@
   border: 0;
   border-radius: var(--imf-radius);
   background: var(--imf-blue);
-  color: #fff;
+  color: var(--imf-ink-on-brand);
   font: inherit;
   cursor: pointer;
 }
@@ -35,8 +35,8 @@
   min-height: 297mm;
   margin: 0 auto 16px;
   padding: 16mm 15mm;
-  background: #fff;
-  color: #111;
+  background: var(--imf-surface);
+  color: var(--imf-ink);
   font-size: 10.5pt;
   line-height: 1.45;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
@@ -88,14 +88,14 @@
 
 .table th,
 .table td {
-  border: 1px solid #999;
+  border: 1px solid var(--imf-ink-subtle);
   padding: 4px 6px;
   text-align: left;
   vertical-align: top;
 }
 
 .table th {
-  background: #f1f1f1;
+  background: var(--imf-surface-sunken);
 }
 
 .num {
@@ -113,13 +113,13 @@
 
 .signature {
   min-height: 70px;
-  border-top: 1px solid #555;
+  border-top: 1px solid var(--imf-ink-muted);
   padding-top: 4px;
   font-size: 9pt;
 }
 
 .muted {
-  color: #555;
+  color: var(--imf-ink-muted);
   font-size: 8.5pt;
 }
 
@@ -127,7 +127,7 @@
 .docContent {
   font-size: 10.5pt;
   line-height: 1.5;
-  color: #111;
+  color: var(--imf-ink);
   outline: none;
   min-height: 120mm;
 }
@@ -179,13 +179,13 @@
 .docContent th,
 .docContent td {
   position: relative;
-  border: 1px solid #999;
+  border: 1px solid var(--imf-ink-subtle);
   padding: 4px 6px;
   vertical-align: top;
 }
 
 .docContent th {
-  background: #f1f1f1;
+  background: var(--imf-surface-sunken);
   text-align: left;
 }
 
@@ -249,9 +249,9 @@
   width: 100%;
   margin: 0 auto;
   padding: 6px 8px;
-  border: 1px solid #dcdcdc;
+  border: 1px solid var(--imf-border-subtle);
   border-radius: var(--imf-radius);
-  background: #fafafa;
+  background: var(--imf-surface-sunken);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
 
@@ -259,10 +259,10 @@
   min-width: 32px;
   height: 32px;
   padding: 0 9px;
-  border: 1px solid #d6d6d6;
+  border: 1px solid var(--imf-border-subtle);
   border-radius: var(--imf-radius);
-  background: #fff;
-  color: #222;
+  background: var(--imf-surface);
+  color: var(--imf-ink);
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
@@ -286,15 +286,15 @@
 .toolBtnPrimary {
   background: var(--imf-blue);
   border-color: var(--imf-blue);
-  color: #fff;
+  color: var(--imf-ink-on-brand);
 }
 
 .toolSelect {
   height: 32px;
   padding: 0 8px;
-  border: 1px solid #d6d6d6;
+  border: 1px solid var(--imf-border-control);
   border-radius: var(--imf-radius);
-  background: #fff;
+  background: var(--imf-surface);
   font: inherit;
   font-size: 0.85rem;
 }
@@ -303,13 +303,13 @@
   width: 1px;
   height: 22px;
   margin: 0 4px;
-  background: #d6d6d6;
+  background: var(--imf-border-subtle);
 }
 
 @media print {
   .screen {
     padding: 0;
-    background: #fff;
+    background: var(--imf-surface);
   }
 
   .noPrint {
@@ -328,4 +328,16 @@
     size: A4;
     margin: 14mm 13mm;
   }
+}
+
+/* Mouvement (jetons dans globals.css). */
+.toolBtn {
+  transition:
+    background-color var(--imf-dur-fast) ease,
+    border-color var(--imf-dur-fast) ease,
+    transform var(--imf-dur-press) var(--imf-ease-out);
+}
+
+.toolBtn:active:not(:disabled) {
+  transform: scale(var(--imf-press-scale));
 }

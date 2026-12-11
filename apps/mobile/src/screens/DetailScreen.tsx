@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -9,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, fonts } from '@imf/assets';
 import {
   DOSSIER_ETAT_LABELS,
   dureeFromPayload,
@@ -25,12 +23,16 @@ import {
   type DossierEtat,
   type FamilleProduit,
   type ProduitCreditDto,
+  etapeDeEtat,
 } from '@imf/shared';
 import { api } from '../api';
 import { HomeHeader } from '../components/HomeHeader';
+import { Chargement, ErreurAvecReessai } from '../components/Feedback';
+import { CircuitTrack, StatusBadge } from '../components/Status';
+import { c, radius, size, space, type } from '../theme';
+import { appui } from '../motion';
 
 /** Hero card — dark charcoal (maquette détail). */
-const HERO_BG = '#3a3a3c';
 
 type Transition = {
   id: string;
@@ -106,17 +108,6 @@ function displayVal(v: unknown): string {
   return String(v);
 }
 
-function etatTone(etat: DossierEtat): { bg: string; fg: string } {
-  switch (etat) {
-    case 'A_DECAISSER':
-      return { bg: 'rgba(42, 178, 75, 0.22)', fg: '#fff' };
-    case 'REJETE':
-      return { bg: 'rgba(255, 255, 255, 0.22)', fg: '#fff' };
-    default:
-      return { bg: 'rgba(255, 255, 255, 0.18)', fg: '#fff' };
-  }
-}
-
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.infoRow}>
@@ -187,6 +178,8 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
     ];
   }, [d]);
 
+  const [essai, setEssai] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -210,7 +203,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, essai]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -265,7 +258,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
       <View style={styles.root}>
         <HomeHeader variant="detail" title="" onBack={onBack} />
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary.blue} />
+          <Chargement busy />
         </View>
       </View>
     );
@@ -276,9 +269,16 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
       <View style={styles.root}>
         <HomeHeader variant="detail" title="" onBack={onBack} />
         <View style={styles.center}>
-          <Text style={styles.errorText}>{error || 'Introuvable'}</Text>
-          <Pressable onPress={onBack}>
-            <Text style={styles.link}>Retour</Text>
+          <ErreurAvecReessai
+            message={error || 'Ce dossier est introuvable.'}
+            onRetry={error ? () => setEssai((n) => n + 1) : undefined}
+          />
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            style={({ pressed }) => [{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }, pressed && appui.bouton]}
+          >
+            <Text style={styles.link}>Retour à la liste</Text>
           </Pressable>
         </View>
       </View>
@@ -287,7 +287,6 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
 
   const { montantSouhaite, devise } = montantSouhaiteFromPayload(d.payload);
   const montantLabel = formatMontantSouhaite(montantSouhaite, devise);
-  const tone = etatTone(d.etat);
   const p = d.payload ?? {};
   const produitLabel = d.produit?.label || d.type || '—';
   const dureeLabel = formatDureeLabel(
@@ -615,7 +614,8 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
         docRows.map((row) => (
           <Pressable
             key={row.id}
-            style={styles.docRow}
+            style={({ pressed }) => [styles.docRow, pressed && appui.ligne]}
+            accessibilityLabel={`${row.label} : ${row.received ? 'reçue' : 'manquante'}`}
             disabled={!row.received}
             onPress={() => {
               /* best-effort: auth download not wired on mobile yet */
@@ -630,7 +630,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
               <Ionicons
                 name={row.received ? 'document-text' : 'document-outline'}
                 size={18}
-                color={row.received ? colors.secondary.green : colors.neutral.textMuted}
+                color={row.received ? c.successFg : c.inkMuted}
               />
             </View>
             <View style={styles.docBody}>
@@ -650,7 +650,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color={colors.neutral.textHint}
+                color={c.inkSubtle}
               />
             ) : null}
           </Pressable>
@@ -699,7 +699,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
     <View style={styles.root}>
       <HomeHeader
         variant="detail"
-        title={`Dossier n° ${d.reference}`}
+        title="Dossier"
         onBack={onBack}
       />
 
@@ -715,32 +715,44 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary.blue}
-            colors={[colors.primary.blue]}
+            tintColor={c.brandBlue}
+            colors={[c.brandBlue]}
           />
         }
       >
         <View style={styles.hero}>
-          <Text style={styles.heroName} numberOfLines={1}>
+          <View style={styles.heroTop}>
+            <Text style={styles.heroRef} numberOfLines={1}>
+              {d.reference}
+            </Text>
+            <StatusBadge etat={d.etat} />
+          </View>
+          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+            {montantSouhaite != null
+              ? montantSouhaite.toLocaleString('fr-FR', { maximumFractionDigits: 0 })
+              : montantLabel}
+            {montantSouhaite != null && devise ? (
+              <Text style={styles.heroDevise}> {devise}</Text>
+            ) : null}
+          </Text>
+          <Text style={styles.heroName} numberOfLines={2}>
             {d.client.fullName}
           </Text>
-          <Text style={styles.heroAmount}>{montantLabel}</Text>
+          <Text style={styles.heroType} numberOfLines={1}>
+            {produitLabel}
+            {dureeLabel !== '—' ? ` · ${dureeLabel}` : ''}
+          </Text>
           {salaireNet ? (
             <Text style={styles.heroSub}>Salaire net : {salaireNet}</Text>
           ) : null}
-          <View style={styles.heroMeta}>
-            <Text style={styles.heroType} numberOfLines={1}>
-              {produitLabel}
-            </Text>
-            <View style={[styles.heroBadge, { backgroundColor: tone.bg }]}>
-              <Text
-                style={[styles.heroBadgeText, { color: tone.fg }]}
-                numberOfLines={1}
-              >
-                {DOSSIER_ETAT_LABELS[d.etat] || d.etat}
-              </Text>
+          {d.etat !== 'REJETE' ? (
+            <View style={styles.heroCircuit}>
+              <CircuitTrack
+                etat={d.etat}
+                titulaire={etapeDeEtat(d.etat) === 'AGENT' ? d.agent?.displayName : null}
+              />
             </View>
-          </View>
+          ) : null}
         </View>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -750,13 +762,16 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabsRow}
+          accessibilityRole="tablist"
         >
           {tabs.map((t) => {
             const active = tab === t.key;
             return (
               <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
                 key={t.key}
-                style={[styles.tabChip, active && styles.tabChipActive]}
+                style={({ pressed }) => [[styles.tabChip, active && styles.tabChipActive], pressed && appui.bouton]}
                 onPress={() => setTab(t.key)}
               >
                 <Text
@@ -779,197 +794,164 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.neutral.background },
+  root: { flex: 1, backgroundColor: c.surfacePage },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: space[6],
   },
   tabsWrap: {
-    backgroundColor: colors.primary.blue,
-    marginBottom: -10,
-    marginHorizontal: 0,
-    borderRadius: 22,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    zIndex: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 5, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 5,
+    marginHorizontal: -space[4],
+    marginBottom: space[4],
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderSubtle,
   },
   tabsRow: {
-    paddingHorizontal: 4,
-    gap: 2,
-    alignItems: 'center',
+    paddingHorizontal: space[4],
+    gap: space[5],
   },
   tabChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    borderBottomWidth: size.markerWeight,
+    borderBottomColor: 'transparent',
   },
   tabChipActive: {
-    backgroundColor: '#fff',
+    borderBottomColor: c.markerOnLight,
   },
   tabChipText: {
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.72)',
+    ...type.body,
+    color: c.inkMuted,
   },
   tabChipTextActive: {
-    color: colors.primary.blue,
-    fontFamily: fonts.semiBold,
+    color: c.ink,
+    fontFamily: type.bodyStrong.fontFamily,
   },
   scroll: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: space[4],
   },
   hero: {
-    backgroundColor: HERO_BG,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 22,
-    marginBottom: 16,
+    marginHorizontal: -space[4],
+    paddingHorizontal: space[4],
+    paddingTop: space[5],
+    paddingBottom: space[5],
+    marginBottom: space[2],
+    backgroundColor: c.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderSubtle,
   },
-  heroName: {
-    color: 'rgba(255,255,255,0.85)',
-    fontFamily: fonts.medium,
-    fontSize: 15,
-    marginBottom: 6,
-  },
-  heroAmount: {
-    color: '#fff',
-    fontFamily: fonts.bold,
-    fontSize: 32,
-    letterSpacing: -0.5,
-    marginBottom: 8,
-  },
-  heroSub: {
-    color: 'rgba(255,255,255,0.75)',
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  heroMeta: {
+  heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: space[3],
+    marginBottom: space[3],
   },
-  heroType: {
-    color: 'rgba(255,255,255,0.9)',
-    fontFamily: fonts.semiBold,
-    fontSize: 14,
-    flexShrink: 1,
-  },
-  heroBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  heroBadgeText: {
-    fontFamily: fonts.semiBold,
-    fontSize: 12,
+  heroRef: { ...type.ref, color: c.inkMuted, flexShrink: 1 },
+  heroAmount: { ...type.numDisplay, color: c.ink },
+  heroDevise: { ...type.subtitle, color: c.inkMuted, letterSpacing: 0 },
+  heroName: { ...type.subtitle, color: c.ink, marginTop: space[2] },
+  heroType: { ...type.small, color: c.inkMuted, marginTop: 2 },
+  heroSub: { ...type.small, color: c.inkMuted, marginTop: 2 },
+  heroCircuit: {
+    marginTop: space[5],
+    paddingTop: space[4],
+    borderTopWidth: 1,
+    borderTopColor: c.borderSubtle,
   },
   infoCard: {
-    backgroundColor: colors.neutral.surface,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    marginBottom: 12,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
+    paddingHorizontal: space[4],
+    paddingVertical: space[1],
+    marginBottom: space[3],
   },
   infoCardTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    color: colors.neutral.text,
-    paddingTop: 12,
-    paddingBottom: 4,
+    ...type.overline,
+    color: c.inkMuted,
+    paddingTop: space[4],
+    paddingBottom: space[1],
   },
   infoRow: {
-    paddingVertical: 14,
+    paddingVertical: space[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ececec',
+    borderBottomColor: c.borderSubtle,
   },
   infoLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 15,
-    color: colors.neutral.textMuted,
-    marginBottom: 4,
+    ...type.small,
+    color: c.inkMuted,
+    marginBottom: 2,
   },
   infoValue: {
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
+    ...type.body,
+    color: c.ink,
+    fontVariant: ['tabular-nums'],
   },
   muted: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: colors.neutral.textMuted,
-    paddingVertical: 14,
+    ...type.body,
+    color: c.inkMuted,
+    paddingVertical: space[3],
   },
   historyItem: {
-    paddingVertical: 14,
+    paddingVertical: space[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ececec',
+    borderBottomColor: c.borderSubtle,
   },
   historyTitle: {
-    fontFamily: fonts.semiBold,
-    fontSize: 16,
-    color: colors.neutral.text,
+    ...type.bodyStrong,
+    color: c.ink,
   },
   historyComment: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: colors.neutral.textMuted,
-    marginTop: 4,
+    ...type.body,
+    color: c.inkMuted,
+    marginTop: space[1],
   },
   historyDate: {
-    fontFamily: fonts.light,
-    fontSize: 13,
-    color: colors.neutral.textHint,
-    marginTop: 4,
+    ...type.caption,
+    fontFamily: type.small.fontFamily,
+    color: c.inkSubtle,
+    marginTop: space[1],
+    fontVariant: ['tabular-nums'],
   },
   docRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: space[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ececec',
-    gap: 12,
+    borderBottomColor: c.borderSubtle,
+    gap: space[3],
   },
   docIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  docIconOk: { backgroundColor: 'rgba(42, 178, 75, 0.12)' },
-  docIconMiss: { backgroundColor: '#f3f3f3' },
+  docIconOk: { backgroundColor: c.successBg },
+  docIconMiss: { backgroundColor: c.surfaceSunken },
   docBody: { flex: 1 },
   docLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.neutral.text,
+    ...type.body,
+    color: c.ink,
   },
   docStatus: {
-    fontFamily: fonts.medium,
-    fontSize: 14,
+    ...type.small,
     marginTop: 2,
   },
-  docStatusOk: { color: colors.secondary.green },
-  docStatusMiss: { color: colors.neutral.textMuted },
+  docStatusOk: { color: c.successFg },
+  docStatusMiss: { color: c.inkMuted },
   errorText: {
-    color: colors.primary.red,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    marginBottom: 8,
+    ...type.body,
+    color: c.dangerFg,
+    marginVertical: space[2],
   },
   link: {
-    color: colors.primary.blue,
-    fontFamily: fonts.semiBold,
-    marginTop: 12,
+    ...type.bodyStrong,
+    color: c.brandBlue,
+    marginTop: space[3],
   },
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { createContext, useContext, useId, type ReactNode } from 'react';
 import { dashStyles as styles } from './DashboardShell';
 
 /** Briques de formulaire partagées (CF2, fiches Analyse_AGR). */
@@ -8,20 +8,24 @@ export function FormBlock({
   title,
   children,
   actions,
+  level = 3,
 }: {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  /** Niveau du titre dans la page : 2 quand le bloc suit directement le <h1>. */
+  level?: 2 | 3;
 }) {
+  const Titre = level === 2 ? 'h2' : 'h3';
   return (
     <div className={styles.detailTableBlock}>
       {actions ? (
         <div className={styles.cf2TableHeader}>
-          <h3 className={styles.detailTableTitle}>{title}</h3>
+          <Titre className={styles.detailTableTitle}>{title}</Titre>
           {actions}
         </div>
       ) : (
-        <h3 className={styles.detailTableTitle}>{title}</h3>
+        <Titre className={styles.detailTableTitle}>{title}</Titre>
       )}
       <div className={styles.tableWrap}>
         <table className={`${styles.detailDataTable} ${styles.cf1FormTable}`}>
@@ -38,6 +42,9 @@ export function FormBlock({
   );
 }
 
+/** id du libellé de la ligne en cours : les champs du kit s'y rattachent (aria-labelledby). */
+const LibelleLigne = createContext<string | undefined>(undefined);
+
 export function FormRow({
   label,
   children,
@@ -45,10 +52,15 @@ export function FormRow({
   label: string;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
     <tr>
-      <td className={styles.cf1FormLabel}>{label}</td>
-      <td className={styles.cf1FormValue}>{children}</td>
+      <td id={id} className={styles.cf1FormLabel}>
+        {label}
+      </td>
+      <td className={styles.cf1FormValue}>
+        <LibelleLigne.Provider value={id}>{children}</LibelleLigne.Provider>
+      </td>
     </tr>
   );
 }
@@ -64,10 +76,12 @@ export function AmountField({
   disabled?: boolean;
   onChange: (raw: string) => void;
 }) {
+  const libelle = useContext(LibelleLigne);
   return (
     <div className={styles.cf1AmountField}>
       <span className={styles.cf1DeviseBadge}>{devise}</span>
       <input
+        aria-labelledby={libelle}
         type="number"
         className={styles.cf1FormControl}
         value={value}
@@ -91,8 +105,10 @@ export function TextInput({
   type?: 'text' | 'number' | 'date' | 'datetime-local' | 'time';
   placeholder?: string;
 }) {
+  const libelle = useContext(LibelleLigne);
   return (
     <input
+        aria-labelledby={libelle}
       type={type}
       className={styles.cf1FormControl}
       value={value}
@@ -116,8 +132,10 @@ export function TextArea({
   rows?: number;
   placeholder?: string;
 }) {
+  const libelle = useContext(LibelleLigne);
   return (
     <textarea
+      aria-labelledby={libelle}
       className={styles.cf2Textarea}
       rows={rows}
       value={value}
@@ -139,8 +157,10 @@ export function SelectInput<T extends string>({
   disabled?: boolean;
   onChange: (v: T) => void;
 }) {
+  const libelle = useContext(LibelleLigne);
   return (
     <select
+      aria-labelledby={libelle}
       className={styles.cf1FormControl}
       value={value}
       disabled={disabled}

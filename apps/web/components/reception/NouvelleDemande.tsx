@@ -1,6 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Children,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   DEVISES,
@@ -20,6 +32,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { dashStyles } from '../dashboard/DashboardShell';
 import { PageError, PageLoading } from '../dashboard/PageState';
 import styles from './reception.module.css';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 
 type Commune = {
   id: string;
@@ -190,6 +203,16 @@ function formatDateFr(iso: string): string {
 
 // ── Petits champs ──────────────────────────────────────────
 
+/** Libellés des champs signalés manquants par la dernière validation. */
+const ChampsInvalides = createContext<ReadonlySet<string>>(new Set());
+const ERREUR_ID = 'nouvelle-demande-erreur';
+
+/** Extrait les libellés de « Champ(s) obligatoire(s) manquant(s) : A, B ». */
+function libellesManquants(message: string | null): string[] {
+  const m = message?.match(/^Champs? obligatoires? manquants? : (.+)$/);
+  return m ? m[1].split(', ') : [];
+}
+
 function Field({
   label,
   required,
@@ -201,12 +224,30 @@ function Field({
   full?: boolean;
   children: ReactNode;
 }) {
+  const invalide = useContext(ChampsInvalides).has(label);
+  const attributs = {
+    'data-champ': label,
+    'aria-required': required || undefined,
+    'aria-invalid': invalide || undefined,
+    'aria-describedby': invalide ? ERREUR_ID : undefined,
+  };
+  // Pose les attributs sur le champ natif, y compris quand il est dans un habillage (affixe).
+  const annoter = (node: ReactNode): ReactNode => {
+    if (!isValidElement(node)) return node;
+    const el = node as ReactElement<{ children?: ReactNode }>;
+    if (el.type === 'input' || el.type === 'select' || el.type === 'textarea') {
+      return cloneElement(el as ReactElement<Record<string, unknown>>, attributs);
+    }
+    if (el.props.children === undefined) return el;
+    return cloneElement(el, undefined, Children.map(el.props.children, annoter));
+  };
+  const champ = annoter(children);
   return (
     <label className={`${styles.field} ${full ? styles.full : ''}`}>
       <span className={styles.label}>
-        {label} {required ? <span className={styles.req}>*</span> : null}
+        {label} {required ? <span className={styles.req} aria-hidden>*</span> : null}
       </span>
-      {children}
+      {champ}
     </label>
   );
 }
@@ -227,9 +268,24 @@ type Result = {
 
 function ResultSheet({ result, onClose }: { result: Result; onClose: () => void }) {
   const ok = result.variant === 'success';
+  const ref = useDialogFocus(true, onClose);
   return (
-    <div className={dashStyles.sheetRoot} role="dialog" aria-modal="true" aria-label={result.title}>
-      <button type="button" className={dashStyles.sheetBackdrop} aria-label="Fermer" onClick={onClose} />
+    <div
+      ref={ref}
+      className={dashStyles.sheetRoot}
+      role={ok ? 'dialog' : 'alertdialog'}
+      aria-modal="true"
+      aria-labelledby="resultat-titre"
+      aria-describedby="resultat-message"
+    >
+      <button
+        type="button"
+        className={dashStyles.sheetBackdrop}
+        aria-label="Fermer"
+        data-dialog-backdrop
+        tabIndex={-1}
+        onClick={onClose}
+      />
       <div className={`${dashStyles.sheetPanel} ${styles.result}`}>
         <div className={`${styles.resultIcon} ${ok ? styles.resultOk : styles.resultKo}`} aria-hidden>
           {ok ? (
@@ -242,13 +298,13 @@ function ResultSheet({ result, onClose }: { result: Result; onClose: () => void 
             </svg>
           )}
         </div>
-        <h2 className={styles.resultTitle}>{result.title}</h2>
-        <p className={styles.resultMsg}>{result.message}</p>
+        <h2 id="resultat-titre" className={styles.resultTitle}>{result.title}</h2>
+        <p id="resultat-message" className={styles.resultMsg}>{result.message}</p>
         <button
           type="button"
           className={`${styles.btnRound} ${styles.btnBlue} ${styles.resultBtn}`}
           onClick={onClose}
-          autoFocus
+          data-autofocus
         >
           {ok ? 'Voir le dossier' : 'Corriger'}
         </button>
@@ -269,9 +325,28 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookup, setLookup] = useState<BankingLookupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const invalides = useMemo(() => new Set(libellesManquants(error)), [error]);
+  const formRef = useRef<HTMLDivElement | null>(null);
+
   const [idDoc, setIdDoc] = useState<File | null>(null);
   const [idDocUrl, setIdDocUrl] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+
+  // Une erreur de validation amène le focus sur le premier champ manquant de l'étape
+  // (sinon sur le message), pour corriger sans chercher.
+  useEffect(() => {
+    if (!error || result) return;
+    const root = formRef.current;
+    if (!root) return;
+    const premier = libellesManquants(error)
+      .map((l) => root.querySelector<HTMLElement>(`[data-champ="${CSS.escape(l)}"]`))
+      .find((el) => el !== null);
+    if (premier) {
+      premier.focus();
+      return;
+    }
+    root.querySelector<HTMLElement>(`#${ERREUR_ID}`)?.scrollIntoView({ block: 'nearest' });
+  }, [error, result]);
   const compteInput = useRef<HTMLInputElement | null>(null);
   /** Champs d’identité fournis par le KYC (affichés en fiche, non redemandés). */
   const [kycKeys, setKycKeys] = useState<IdentKey[]>([]);
@@ -640,13 +715,14 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
   }
 
   return (
-    <div className={styles.wizard}>
+    <ChampsInvalides.Provider value={invalides}>
+    <div ref={formRef} className={styles.wizard}>
       <div className={styles.wizardTop}>
         <div>
           <p className={styles.stepMeta}>
             Étape {step + 1} sur {STEPS.length}
           </p>
-          <h1 className={dashStyles.pageTitle} style={{ marginBottom: 8 }}>
+          <h1 className={`${dashStyles.pageTitle} imf-mb-8`}>
             Nouvelle demande
           </h1>
         </div>
@@ -731,7 +807,7 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
               {lookupBusy ? 'Vérification…' : 'Vérifier le compte'}
             </button>
           </div>
-          <p className={styles.fieldHint} style={{ marginTop: 8 }}>
+          <p className={`${styles.fieldHint} imf-mt-8`}>
             Vérifiez le compte : le score et l’identité du client sont repris du core banking.
           </p>
 
@@ -832,13 +908,13 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
               {aCompleter.length ? (
                 <>
                   <h3 className={styles.subTitle}>À compléter</h3>
-                  <p className={styles.fieldHint} style={{ marginBottom: 12 }}>
+                  <p className={`${styles.fieldHint} imf-mb-12`}>
                     Le core banking ne fournit pas ces informations.
                   </p>
                   <div className={styles.fields}>{aCompleter.map((k) => renderIdentField(k))}</div>
                 </>
               ) : null}
-              <div className={styles.fields} style={{ marginTop: 16 }}>
+              <div className={`${styles.fields} imf-mt-16`}>
                 {renderScan()}
               </div>
             </>
@@ -953,7 +1029,11 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
         </section>
       ) : null}
 
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error ? (
+        <p id={ERREUR_ID} className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <div className={styles.navRow}>
         {step > 0 ? (
@@ -981,6 +1061,7 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
 
       {result ? <ResultSheet result={result} onClose={closeResult} /> : null}
     </div>
+    </ChampsInvalides.Provider>
   );
 }
 

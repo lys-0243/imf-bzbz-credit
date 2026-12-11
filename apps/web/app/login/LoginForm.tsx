@@ -40,7 +40,7 @@ export default function LoginForm() {
   }
 
   return (
-    <div className={styles.page}>
+    <main className={styles.page}>
       <div className={styles.card}>
         <section className={styles.formPane}>
           <div className={styles.brand}>
@@ -59,29 +59,42 @@ export default function LoginForm() {
 
           <form className={styles.form} onSubmit={onSubmit}>
             <div className={styles.field}>
-              <input
-                type="email"
-                name="email"
-                autoComplete="username"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <span className={styles.fieldIcon} aria-hidden>
-                <EnvelopeIcon />
-              </span>
+              <label className={styles.label} htmlFor="login-email">
+                Email
+              </label>
+              <div className={styles.inputWrap}>
+                <input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'login-erreur' : undefined}
+                />
+                <span className={styles.fieldIcon} aria-hidden>
+                  <EnvelopeIcon />
+                </span>
+              </div>
             </div>
 
             <div className={styles.field}>
+              <label className={styles.label} htmlFor="login-password">
+                Mot de passe
+              </label>
+              <div className={styles.inputWrap}>
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 name="password"
                 autoComplete="current-password"
-                placeholder="Mot de passe"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'login-erreur' : undefined}
               />
               <button
                 type="button"
@@ -95,6 +108,7 @@ export default function LoginForm() {
               >
                 {showPassword ? <EyeOffIcon /> : <EyeIcon />}
               </button>
+              </div>
             </div>
 
             <div className={styles.row}>
@@ -108,7 +122,11 @@ export default function LoginForm() {
               </label>
             </div>
 
-            {error ? <p className={styles.error}>{error}</p> : null}
+            {error ? (
+              <p id="login-erreur" className={styles.error} role="alert">
+                {error}
+              </p>
+            ) : null}
 
             <button className={styles.submit} type="submit" disabled={busy}>
               {busy ? 'Connexion…' : 'Connexion'}
@@ -126,7 +144,7 @@ export default function LoginForm() {
           </p>
         </aside>
       </div>
-    </div>
+    </main>
   );
 }
 

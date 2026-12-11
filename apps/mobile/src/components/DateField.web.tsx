@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '@imf/assets';
+import { c } from '../theme';
 
 // Variante navigateur : @react-native-community/datetimepicker n'a pas
 // d'implémentation web, on s'appuie sur <input type="date">.
@@ -57,18 +58,18 @@ const styles = StyleSheet.create({
   field: { marginBottom: 14 },
   input: {
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    borderRadius: 16,
+    borderColor: c.borderControl,
+    borderRadius: 4,
     paddingHorizontal: 18,
     paddingVertical: 8,
     minHeight: 58,
     justifyContent: 'center',
     backgroundColor: colors.neutral.surface,
     shadowColor: '#000',
-    shadowOpacity: 0.03,
+    shadowOpacity: 0,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    elevation: 0,
   },
   inputFocused: {
     borderColor: colors.primary.blue,

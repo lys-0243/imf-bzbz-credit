@@ -625,7 +625,7 @@ export function Cf2Panel({
               ) : null}
             </div>
             {(cf21.depenses.autres ?? []).length === 0 ? (
-              <p className={styles.descenteCardHint} style={{ margin: 0 }}>
+              <p className={`${styles.descenteCardHint} imf-m0`}>
                 Aucune autre dépense — ajoutez un libellé si besoin.
               </p>
             ) : (

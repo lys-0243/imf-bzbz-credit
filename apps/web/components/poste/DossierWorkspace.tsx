@@ -54,7 +54,7 @@ function CopiloteEtape({ d, role }: { d: DossierPoste; role: string }) {
           case 'SUGGESTION_AGENTS':
             return (
               <>
-                <p style={{ margin: 0 }}>{avis.contenu.synthese}</p>
+                <p className="imf-m0">{avis.contenu.synthese}</p>
                 <ol className={s.bullets}>
                   {avis.contenu.candidats.slice(0, 5).map((c: { agentId: string; displayName: string; justification: string }) => (
                     <li key={c.agentId}>
@@ -101,7 +101,7 @@ function Travail({ d, role, onFait }: { d: DossierPoste; role: string; onFait: (
       <section className={s.card} style={{ borderColor: 'var(--imf-red)' }}>
         <h3 className={s.cardTitle}>↺ Dossier renvoyé par {dernierRetour.acteur?.displayName ?? '—'}</h3>
         <p className={s.cardSub}>{dateHeure(dernierRetour.createdAt)}</p>
-        {dernierRetour.comment ? <p className={s.itemText} style={{ marginTop: 8 }}>{dernierRetour.comment}</p> : null}
+        {dernierRetour.comment ? <p className={`${s.itemText} imf-mt-8`}>{dernierRetour.comment}</p> : null}
         <PointsRetour details={dernierRetour.details} />
       </section>
     ) : null;
@@ -128,7 +128,7 @@ function Travail({ d, role, onFait }: { d: DossierPoste; role: string; onFait: (
       <section className={s.card}>
         <h3 className={s.cardTitle}>Crédit accordé — demande clôturée</h3>
         <p className={s.cardSub}>Transmission au core banking</p>
-        <p style={{ marginTop: 10 }}>
+        <p className="imf-mt-10">
           {d.cbs ? (
             <span className={`${s.chip} ${d.cbs.statut === 'ENVOYE' ? s.chipGreen : d.cbs.statut === 'ECHEC' ? s.chipRed : s.chipAmber}`}>
               {d.cbs.statut === 'ENVOYE'
@@ -216,7 +216,7 @@ function Workspace({ d, base, reload }: { d: DossierPoste; base: string; reload:
       <div className={s.workspace}>
         <div className={s.wsMain}>
           {d.peutPrendreEnCharge ? (
-            <div className={s.iaReco} style={{ marginBottom: 12 }}>
+            <div className={`${s.iaReco} imf-mb-12`}>
               <span>
                 Ce dossier est dans la <strong>file commune</strong>. Prenez-le en charge pour en devenir titulaire (il vous reviendra en cas de retour).
               </span>
@@ -225,7 +225,7 @@ function Workspace({ d, base, reload }: { d: DossierPoste; base: string; reload:
               </button>
             </div>
           ) : titulaire && titulaire.id !== user?.id ? (
-            <p className={s.iaWarn} style={{ marginTop: 0 }}>
+            <p className={`${s.iaWarn} imf-mt-0`}>
               Dossier pris en charge par {titulaire.displayName} : consultation seule.
             </p>
           ) : null}
