@@ -128,10 +128,13 @@ Ajouté en décembre 2026, dans le même Blueprint :
 
 - **`deploy/render/Dockerfile.web`** : construit `@imf/shared` puis Next.js en mode
   `standalone`, et lance `node apps/web/server.js` (port 3000). Santé vérifiée sur `/login`.
-- **Variables lues au build** : `NEXT_PUBLIC_API_URL` (`https://imf-api-u5bq.onrender.com`)
+- **Variables lues au build** : `NEXT_PUBLIC_API_URL` (`https://api.lepasteur.store`)
   et `NEXT_PUBLIC_APP_URL` (`https://web.lepasteur.store`). Elles sont figées dans le
   bundle : après une modification, il faut redéployer.
 - **Domaine** : `web.lepasteur.store`, déclaré dans `render.yaml` (`domains`).
+- **Toujours appeler l'API par `api.lepasteur.store`**, pas par `imf-api-u5bq.onrender.com` :
+  certains réseaux coupent les connexions vers `*.onrender.com` (constaté en décembre 2026 :
+  « Échec de connexion » sur le back-office alors que l'API répondait sur le domaine personnalisé).
 
 Mise en ligne :
 

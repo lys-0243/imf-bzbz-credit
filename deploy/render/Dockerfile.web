@@ -21,7 +21,7 @@ RUN npm ci
 
 # Les variables NEXT_PUBLIC_* sont figées dans le bundle au build : Render
 # transmet les variables d'environnement du service comme build args.
-ARG NEXT_PUBLIC_API_URL=https://imf-api-u5bq.onrender.com
+ARG NEXT_PUBLIC_API_URL=https://api.lepasteur.store
 ARG NEXT_PUBLIC_APP_URL=https://web.lepasteur.store
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 
