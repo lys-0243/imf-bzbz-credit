@@ -49,6 +49,7 @@ type AuthUser = {
 };
 
 const AGENT_ACTIVE_ETATS: DossierEtat[] = [
+  DossierEtat.ENGAGEMENT,
   DossierEtat.AFFECTE,
   DossierEtat.DESCENTE,
   DossierEtat.RETOUR_AGENT,
@@ -75,6 +76,13 @@ export class TerrainService {
     }
     if (dossier.agentId !== user.id) {
       throw new ForbiddenException('Dossier non assigné à cet agent');
+    }
+  }
+
+  /** Tout travail agent est bloqué tant que l'acte d'engagement n'est pas signé. */
+  assertAgentPeutTravailler(d: { etat: DossierEtat }) {
+    if (d.etat === DossierEtat.ENGAGEMENT) {
+      throw new ForbiddenException('Acte d’engagement à signer');
     }
   }
 
@@ -121,7 +129,7 @@ export class TerrainService {
     etat: DossierEtat,
     agentValideAt: Date | null,
   ): 'nouveaux' | 'en_cours' | 'retournes' | 'termines' {
-    if (etat === DossierEtat.AFFECTE) return 'nouveaux';
+    if (etat === DossierEtat.ENGAGEMENT || etat === DossierEtat.AFFECTE) return 'nouveaux';
     if (etat === DossierEtat.DESCENTE) return 'en_cours';
     if (etat === DossierEtat.RETOUR_AGENT) return 'retournes';
     if (agentValideAt != null || !AGENT_ACTIVE_ETATS.includes(etat)) {
@@ -187,6 +195,7 @@ export class TerrainService {
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     this.assertAgentOwns(d, user);
+    this.assertAgentPeutTravailler(d);
     if (d.agentValideAt) {
       throw new ForbiddenException('Dossier déjà soumis');
     }

@@ -39,12 +39,14 @@ type AuthUser = {
 };
 
 const EN_COURS_ETATS: DossierEtat[] = [
+  DossierEtat.ENGAGEMENT,
   DossierEtat.AFFECTE,
   DossierEtat.DESCENTE,
   DossierEtat.RETOUR_AGENT,
 ];
 
 const AGENT_CHARGE_ETATS: DossierEtat[] = [
+  DossierEtat.ENGAGEMENT,
   DossierEtat.AFFECTE,
   DossierEtat.DESCENTE,
   DossierEtat.RETOUR_AGENT,
@@ -210,7 +212,7 @@ export class AffectationService {
         tx,
         user,
         { ...dossier, agentId: agent.id },
-        DossierEtat.AFFECTE,
+        DossierEtat.ENGAGEMENT,
         {
           comment: `Affecté à ${agent.displayName}${agent.zone ? ` (${agent.zone.name})` : ''}${
             rangIa ? ` — suggestion IA n°${rangIa}` : avis ? ' — hors suggestions IA' : ''
@@ -238,6 +240,6 @@ export class AffectationService {
       );
     });
 
-    return { id: dossierId, agentId: agent.id, agentName: agent.displayName, etat: DossierEtat.AFFECTE, rangIa };
+    return { id: dossierId, agentId: agent.id, agentName: agent.displayName, etat: DossierEtat.ENGAGEMENT, rangIa };
   }
 }
