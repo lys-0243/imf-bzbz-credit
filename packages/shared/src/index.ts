@@ -41,6 +41,7 @@ export type MobileRole = (typeof MOBILE_ROLES)[number];
 export const DOSSIER_ETATS = [
   'ENREGISTRE',
   'EN_ATTENTE_ATTRIBUTION_AGENT',
+  'ENGAGEMENT',
   'AFFECTE',
   'DESCENTE',
   'RAPPORT_AGENT',
@@ -870,6 +871,7 @@ export function formatProduitBornesHint(p: ProduitBornes): string {
 export const DOSSIER_ETAT_LABELS: Record<DossierEtat, string> = {
   ENREGISTRE: 'Enregistré',
   EN_ATTENTE_ATTRIBUTION_AGENT: "En attente d'attribution agent",
+  ENGAGEMENT: 'Acte d’engagement à signer',
   AFFECTE: 'Affecté à un agent',
   DESCENTE: 'Descente terrain',
   RAPPORT_AGENT: 'Rapport agent',

@@ -66,13 +66,26 @@ const R = (
   manuelle: extra.manuelle ?? true,
 });
 
+/** États où le dossier est chez l'agent et non soumis : le RC peut le lui retirer. */
+export const ETATS_RETIRABLES = ['ENGAGEMENT', 'AFFECTE', 'DESCENTE', 'RETOUR_AGENT'] as const satisfies readonly DossierEtat[];
+
+export function peutRetirerDossier(etat: DossierEtat): boolean {
+  return (ETATS_RETIRABLES as readonly DossierEtat[]).includes(etat);
+}
+
 const DIRECTION_ROLES = ['DG', 'DGA'] as const satisfies readonly Role[];
 
 export const REGLES_TRANSITION: readonly RegleTransition[] = [
   // Réception → file du RC
   R('ENREGISTRE', 'EN_ATTENTE_ATTRIBUTION_AGENT', ['RECEPTION'], 'systeme', 'Transmettre au RC', { manuelle: false }),
-  // Attribution (endpoint dédié, suggestion IA)
-  R('EN_ATTENTE_ATTRIBUTION_AGENT', 'AFFECTE', ['RESPONSABLE_CREDIT'], 'systeme', 'Attribuer', { manuelle: false }),
+  // Attribution (endpoint dédié, suggestion IA) : l'agent doit d'abord signer l'acte d'engagement
+  R('EN_ATTENTE_ATTRIBUTION_AGENT', 'ENGAGEMENT', ['RESPONSABLE_CREDIT'], 'systeme', 'Attribuer', { manuelle: false }),
+  // Acte d'engagement : l'agent ne peut qu'accepter (endpoint dédié, mot de passe)
+  R('ENGAGEMENT', 'AFFECTE', ['AGENT'], 'systeme', 'Signer l’acte d’engagement', { titulaire: 'agent', manuelle: false }),
+  // Retrait du dossier à l'agent par le RC (maladie, conflit…) : le travail fait est conservé
+  ...ETATS_RETIRABLES.map((from) =>
+    R(from, 'EN_ATTENTE_ATTRIBUTION_AGENT', ['RESPONSABLE_CREDIT'], 'retour', 'Retirer le dossier à l’agent'),
+  ),
   // Travail agent
   R('AFFECTE', 'DESCENTE', ['AGENT'], 'systeme', 'Ouvrir le terrain', { titulaire: 'agent', manuelle: false }),
   R('RETOUR_AGENT', 'DESCENTE', ['AGENT'], 'systeme', 'Reprendre le dossier', { titulaire: 'agent', manuelle: false }),
@@ -196,6 +209,7 @@ export function etapeDeEtat(etat: DossierEtat): EtapeWorkflow | null {
     case 'ENREGISTRE':
     case 'EN_ATTENTE_ATTRIBUTION_AGENT':
       return 'AFFECTATION';
+    case 'ENGAGEMENT':
     case 'AFFECTE':
     case 'DESCENTE':
     case 'RAPPORT_AGENT':
