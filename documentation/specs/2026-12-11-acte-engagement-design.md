@@ -23,7 +23,7 @@ C'est une **étape à part entière du circuit**, visible comme telle : entre l'
 
 ## Anti-objectifs
 
-- Un blocage seulement visuel (l'API ou le mobile resteraient ouverts) serait un échec.
+- Un blocage seulement visuel (l'API resterait ouverte) serait un échec.
 - L'IA ne signe, ne refuse et ne déclenche rien : la transition est humaine.
 
 ## Approches considérées
