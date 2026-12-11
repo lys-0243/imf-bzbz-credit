@@ -1,4 +1,4 @@
-# Blueprint Render : API NestJS seule (plan gratuit).
+# Blueprint Render : API NestJS et back-office Next.js (plan gratuit).
 # Base de données externe (Neon) : renseigner DATABASE_URL dans le tableau de bord.
 services:
   - type: web
@@ -46,3 +46,27 @@ services:
         sync: false
       - key: SWAGGER_ENABLED
         value: "1"           # à retirer quand l'API n'est plus en phase de test
+
+  # Back-office Next.js, servi sur web.lepasteur.store (CNAME vers l'URL
+  # onrender.com du service). https://web.lepasteur.store doit figurer dans
+  # WEB_ORIGIN du service imf-api, sinon le navigateur bloque les appels (CORS).
+  - type: web
+    name: imf-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./deploy/render/Dockerfile.web
+    dockerContext: .
+    healthCheckPath: /login
+    autoDeploy: true
+    domains:
+      - web.lepasteur.store
+    envVars:
+      - key: PORT
+        value: "3000"
+      # Lues au build (figées dans le bundle) : redéployer après modification.
+      - key: NEXT_PUBLIC_API_URL
+        value: https://imf-api-u5bq.onrender.com
+      - key: NEXT_PUBLIC_APP_URL
+        value: https://web.lepasteur.store

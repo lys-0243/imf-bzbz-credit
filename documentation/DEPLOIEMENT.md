@@ -1,5 +1,11 @@
 # Déploiement — Droplet DigitalOcean + sous-domaines
 
+> **Non utilisé actuellement.** La production tourne sur Render
+> (voir [DEPLOIEMENT-RENDER.md](DEPLOIEMENT-RENDER.md)) et le workflow
+> GitHub qui déployait sur le Droplet a été retiré (décembre 2026). Ce guide reste
+> valable pour revenir à un serveur dédié ; il faudrait alors recréer le job
+> `deployer` décrit en 4.8.
+
 Ce guide met en production la plateforme crédit IMF Bisou Bisou sur **un seul Droplet DigitalOcean**, avec Docker Compose, HTTPS automatique et trois sous-domaines. Il se suit dans l'ordre ; chaque fichier à créer est donné en entier.
 
 > Dans tout le guide, `bisoubisou.cd` est un exemple : remplacez-le par votre domaine.

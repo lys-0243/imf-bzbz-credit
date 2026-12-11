@@ -24,7 +24,7 @@ npm run build:web -w @imf/mobile
 ```
 
 - Un seul fichier de test : `npm run build -w @imf/shared && node --test packages/shared/test/workflow.test.ts` (les tests importent `../dist/index.js`, donc `dist` doit être à jour ; Node exécute les `.ts` directement).
-- Seul `packages/shared` a des tests. Pas de linter configuré. La CI (`.github/workflows/deploy.yml`, sur `main`) lance `prisma generate`, `npm test`, puis les builds API et web avant de déployer.
+- Seul `packages/shared` a des tests. Pas de linter configuré. La CI (`.github/workflows/verification.yml`, sur les PR vers `main`) lance `prisma generate`, `npm test`, puis les builds API et web ; elle ne déploie rien.
 - Base locale : PostgreSQL (voir `.env.example` ; `docker-compose.yml` fournit une instance alternative).
 
 ## Architecture
@@ -48,6 +48,6 @@ npm run build:web -w @imf/mobile
 
 ## Déploiement
 
-- Droplet DigitalOcean (Docker Compose + Caddy, `deploy/`) via la CI sur `main` : voir `documentation/DEPLOIEMENT.md`.
-- Variante Render (API seule, base Neon, R2) : `render.yaml`, `documentation/DEPLOIEMENT-RENDER.md`.
+- Render (`render.yaml`, Blueprint redéployé à chaque push sur `main`) : service `imf-api` (`deploy/render/Dockerfile.api`, base Neon, R2) et service `imf-web` (`deploy/render/Dockerfile.web`, domaine `web.lepasteur.store`). Voir `documentation/DEPLOIEMENT-RENDER.md`. Les `NEXT_PUBLIC_*` sont figées au build.
+- Variante Droplet DigitalOcean (Docker Compose + Caddy, `deploy/`) : non utilisée, décrite dans `documentation/DEPLOIEMENT.md`.
 - En production, `JWT_SECRET` et `WEB_ORIGIN` sont obligatoires ; toute origine front (web, réception Expo) doit figurer dans `WEB_ORIGIN`.

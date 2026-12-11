@@ -122,6 +122,33 @@ le déploiement échoue au démarrage et Render garde l'ancienne version en lign
 
 Les pièces envoyées avant le passage à R2 étaient sur le disque éphémère du conteneur : elles sont perdues.
 
+## Back-office web (`imf-web`, web.lepasteur.store)
+
+Ajouté en décembre 2026, dans le même Blueprint :
+
+- **`deploy/render/Dockerfile.web`** : construit `@imf/shared` puis Next.js en mode
+  `standalone`, et lance `node apps/web/server.js` (port 3000). Santé vérifiée sur `/login`.
+- **Variables lues au build** : `NEXT_PUBLIC_API_URL` (`https://imf-api-u5bq.onrender.com`)
+  et `NEXT_PUBLIC_APP_URL` (`https://web.lepasteur.store`). Elles sont figées dans le
+  bundle : après une modification, il faut redéployer.
+- **Domaine** : `web.lepasteur.store`, déclaré dans `render.yaml` (`domains`).
+
+Mise en ligne :
+
+1. Fusionner dans `main`, puis dans Render › Blueprints › `imf-credit`, lancer
+   **Manual Sync** et valider la création du service `imf-web`.
+2. Chez le registrar de `lepasteur.store`, créer l'enregistrement DNS
+   `CNAME web → <url onrender.com du service imf-web>` (sans `https://`).
+   Si le DNS passe par Cloudflare, le laisser en « DNS only » (nuage gris) le temps
+   que Render émette le certificat.
+3. Dans Render › `imf-web` › Settings › Custom Domains, cliquer **Verify**.
+   Le certificat HTTPS est émis automatiquement.
+4. Dans Render › `imf-api` › Environment, ajouter `https://web.lepasteur.store` à
+   `WEB_ORIGIN` (origines séparées par des virgules), puis enregistrer.
+
+Le service web se met en veille comme l'API : la première page après une
+période d'inactivité met 30 à 60 s à s'afficher.
+
 ## Limites connues
 
 - **Mise en veille.** Après environ 15 minutes sans requête, l'API s'endort et le premier appel suivant prend 30 à 60 s. Les workers (assistant IA, envois vers le core banking) sont aussi arrêtés pendant la veille.
@@ -137,4 +164,5 @@ Les pièces envoyées avant le passage à R2 étaient sur le disque éphémère 
 - [x] Écrire le pilote de stockage S3 (`STORAGE_DRIVER=s3`)
 - [ ] Saisir les deux clés R2 dans Render, puis fusionner le pilote dans `main`
 - [ ] Retirer `SWAGGER_ENABLED` une fois les tests terminés
-- [ ] Mettre en ligne le front, puis ajouter son URL à `WEB_ORIGIN` dans Render et utiliser `https://imf-api-u5bq.onrender.com` comme `NEXT_PUBLIC_API_URL`
+- [x] Ajouter le back-office au Blueprint (`imf-web`, `web.lepasteur.store`)
+- [ ] Créer le CNAME `web.lepasteur.store`, vérifier le domaine dans Render et ajouter `https://web.lepasteur.store` à `WEB_ORIGIN`
