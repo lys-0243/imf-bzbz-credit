@@ -60,6 +60,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { LLM_PROVIDER, type LlmProvider } from '../llm/llm.provider';
 import { redactPii } from '../llm/redact-pii';
+import { texteErreurSur } from '../llm/masquer-secrets';
 import { ManuelsService } from '../manuels/manuels.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { ScoringService } from '../scoring/scoring.service';
@@ -115,8 +116,9 @@ const LISTE_NOIRE: Array<[keyof EligibiliteScore, string]> = [
   ['activiteListeExclusion', 'Activité sur la liste d’exclusion'],
 ];
 
+/** Affiché et enregistré (avis, audit) : secrets masqués. */
 function texteErreur(e: unknown) {
-  return (e instanceof Error ? e.message : String(e)).slice(0, 500);
+  return texteErreurSur(e);
 }
 
 @Injectable()
