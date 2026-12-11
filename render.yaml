@@ -67,6 +67,6 @@ services:
         value: "3000"
       # Lues au build (figées dans le bundle) : redéployer après modification.
       - key: NEXT_PUBLIC_API_URL
-        value: https://imf-api-u5bq.onrender.com
+        value: https://api.lepasteur.store
       - key: NEXT_PUBLIC_APP_URL
         value: https://web.lepasteur.store
