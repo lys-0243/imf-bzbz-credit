@@ -176,6 +176,8 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     if (!d) throw new NotFoundException('Dossier introuvable');
     if (user.role === Role.AGENT) {
       if (type !== 'PRECONTROLE' || d.agentId !== user.id) throw new ForbiddenException('Avis non accessible');
+      // Pas d'avis (lecture ni génération) avant la signature de l'acte d'engagement.
+      if (d.etat === DossierEtat.ENGAGEMENT) throw new ForbiddenException('Acte d’engagement à signer');
     } else if (!ROLES_LECTURE.includes(user.role)) {
       throw new ForbiddenException('Avis non accessible');
     }

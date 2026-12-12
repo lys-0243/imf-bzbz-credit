@@ -113,7 +113,8 @@ export class TerrainService {
         type: d.produit.code,
         etat: d.etat,
         etatLabel: DOSSIER_ETAT_LABELS[d.etat],
-        client: d.client,
+        // Avant la signature de l'acte : seulement le nom du client, déjà dans l'acte.
+        client: d.etat === DossierEtat.ENGAGEMENT ? { fullName: d.client.fullName } : d.client,
         agentValideAt: d.agentValideAt,
         visiteStartedAt: d.visite?.startedAt ?? null,
         updatedAt: d.updatedAt,
