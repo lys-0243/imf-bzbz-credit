@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PARAMETRES_IMF,
   genererActeEngagementHtml,
+  nomSignatureCorrespond,
+  normaliserNomSignature,
   normalizeParametresImf,
   versionTexteActe,
   type ActeEngagementContexte,
@@ -76,4 +78,24 @@ describe('Acte d’engagement', () => {
     };
     assert.notEqual(versionTexteActe(autre), v);
   });
+});
+
+describe('nomSignatureCorrespond', () => {
+  test('ignore majuscules, accents et espaces', () => {
+    assert.equal(nomSignatureCorrespond('nadine ilunga', 'Nadine Ilunga'), true);
+    assert.equal(nomSignatureCorrespond('  Nadine   ILUNGA ', 'Nadine Ilunga'), true);
+    assert.equal(nomSignatureCorrespond('Gisele Tshibanda', 'Gisèle Tshibanda'), true);
+  });
+  test('refuse un nom partiel, vide ou différent', () => {
+    assert.equal(nomSignatureCorrespond('Nadine', 'Nadine Ilunga'), false);
+    assert.equal(nomSignatureCorrespond('', 'Nadine Ilunga'), false);
+    assert.equal(nomSignatureCorrespond('Ruth Mukeba', 'Nadine Ilunga'), false);
+  });
+  test('un nom attendu vide ne valide jamais', () => {
+    assert.equal(nomSignatureCorrespond('', ''), false);
+  });
+});
+
+test('normaliserNomSignature', () => {
+  assert.equal(normaliserNomSignature('  Gisèle   TSHIBANDA '), 'gisele tshibanda');
 });

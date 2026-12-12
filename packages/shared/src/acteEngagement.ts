@@ -53,3 +53,22 @@ export function versionTexteActe(params: ParametresImf): string {
   for (let k = 0; k < s.length; k++) h = ((h << 5) + h + s.charCodeAt(k)) >>> 0;
   return h.toString(16).padStart(8, '0');
 }
+
+/** Nom ramené à une forme comparable : sans accents, en minuscules, espaces réduits. */
+export function normaliserNomSignature(nom: string): string {
+  return nom
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Signature de l'acte : le nom complet tapé par l'agent doit correspondre au
+ * nom de son compte (majuscules, accents et espaces ignorés).
+ */
+export function nomSignatureCorrespond(saisi: string, attendu: string): boolean {
+  const cible = normaliserNomSignature(attendu);
+  return cible.length > 0 && normaliserNomSignature(saisi) === cible;
+}
