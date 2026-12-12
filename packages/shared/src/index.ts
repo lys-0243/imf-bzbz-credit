@@ -1068,3 +1068,4 @@ export * from './scoreCredit';
 export * from './rapportAnalyse';
 export * from './assistant';
 export * from './manuels';
+export * from './apiLocale';

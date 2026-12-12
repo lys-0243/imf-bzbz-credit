@@ -51,3 +51,19 @@ npm run build:web -w @imf/mobile
 - Render (`render.yaml`, Blueprint redéployé à chaque push sur `main`) : service `imf-api` (`deploy/render/Dockerfile.api`, base Neon, R2) et service `imf-web` (`deploy/render/Dockerfile.web`, domaine `web.lepasteur.store`). Voir `documentation/DEPLOIEMENT-RENDER.md`. Les `NEXT_PUBLIC_*` sont figées au build.
 - Variante Droplet DigitalOcean (Docker Compose + Caddy, `deploy/`) : non utilisée, décrite dans `documentation/DEPLOIEMENT.md`.
 - En production, `JWT_SECRET` et `WEB_ORIGIN` sont obligatoires ; toute origine front (web, réception Expo) doit figurer dans `WEB_ORIGIN`.
+- Séparation local / production : en développement, web et mobile n'appellent que l'API locale (`packages/shared/src/apiLocale.ts`, utilisé par `apps/web/lib/api.ts` et `apps/mobile/src/config.ts`) ; une URL d'API en ligne est ignorée. Ne pas contourner cette règle pour tester contre la production.
+
+## UI/UX Engineering Rules
+
+Before modifying any frontend interface:
+
+1. Read DESIGN.md.
+2. Follow the established design system.
+3. Reuse existing design tokens and components.
+4. Avoid generic AI-generated UI patterns.
+5. Maintain consistency across all screens.
+6. Test desktop and mobile layouts.
+7. Verify visual changes using screenshots.
+
+Never introduce new colors, fonts, spacing systems
+or component styles without a justified reason.
