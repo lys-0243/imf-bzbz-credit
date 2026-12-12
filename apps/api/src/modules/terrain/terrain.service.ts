@@ -681,10 +681,12 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
   async getPronostic(user: AuthUser, id: string) {
     const d = await this.prisma.dossier.findUnique({
       where: { id },
-      select: { agentId: true },
+      select: { agentId: true, etat: true },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     this.assertAgentOwns(d, user);
+    // Rien du dossier avant la signature de l'acte d'engagement (même règle que getOne).
+    if (d.etat === DossierEtat.ENGAGEMENT) return null;
     return this.scoring.latest(id);
   }
 

@@ -4012,3 +4012,108 @@
     animation: menuReveal var(--imf-dur-base) var(--imf-ease-out);
   }
 }
+
+/* Acte d'engagement : fenêtre obligatoire sur une page de dossier vide. */
+.acteSquelette {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.acteSqueletteLigne {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.acteSqueletteBloc {
+  min-height: 72px;
+  border-radius: var(--imf-radius);
+  background: var(--imf-surface-sunken);
+}
+
+.acteSqueletteTitre {
+  min-height: 40px;
+  width: min(360px, 70%);
+}
+
+.acteSqueletteGrand {
+  min-height: 180px;
+}
+
+/* Au-dessus de l'en-tête et du menu de l'espace (poste.module.css, jusqu'à 120) :
+   la fenêtre couvre tout l'écran ; seule sortie, « Retour à mes dossiers ». */
+.acteModalRacine {
+  z-index: 130;
+}
+
+.acteModalFond {
+  cursor: default;
+}
+
+.acteModalPanel {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.acteModalEntete {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid var(--imf-border-subtle);
+}
+
+.acteModalCorps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.acteModalPied {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--imf-border-subtle);
+}
+
+.acteModalCase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.acteModalChamp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.acteModalChamp label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--imf-muted);
+}
+
+.acteModalChamp input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--imf-border-control);
+  border-radius: var(--imf-radius);
+  background: var(--imf-surface);
+  font: inherit;
+}
+
+@media (max-width: 640px) {
+  .acteSqueletteLigne {
+    grid-template-columns: 1fr;
+  }
+}
