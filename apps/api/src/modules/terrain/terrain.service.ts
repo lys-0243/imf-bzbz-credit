@@ -152,6 +152,10 @@ export class TerrainService {
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     this.assertAgentOwns(d, user);
+    // Avant la signature de l'acte d'engagement, rien du dossier ne sort de l'API.
+    if (d.etat === DossierEtat.ENGAGEMENT) {
+      return { id: d.id, reference: d.reference, etat: d.etat, etatLabel: DOSSIER_ETAT_LABELS[d.etat] };
+    }
 
     const answers = (d.visite?.checklistJson as ChecklistAnswers | null) ?? {
       flags: { hasGarant: true },

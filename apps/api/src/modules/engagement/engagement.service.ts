@@ -6,10 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DossierEtat, Role } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
 import {
   genererActeEngagementHtml,
   montantSouhaiteFromPayload,
+  nomSignatureCorrespond,
   versionTexteActe,
   type ParametresImf,
 } from '@imf/shared';
@@ -76,36 +76,44 @@ export class EngagementService {
     );
   }
 
+  /** Nom complet du compte de l'agent : la signature attendue. */
+  private async nomAgent(user: AuthUser): Promise<string> {
+    const compte = await this.prisma.user.findUnique({ where: { id: user.id }, select: { displayName: true } });
+    return compte?.displayName ?? '';
+  }
+
   /** Projet d'acte à signer, ou acte déjà signé par cet agent. */
   async lire(user: AuthUser, id: string) {
     const d = await this.charger(user, id);
+    const nomAttendu = await this.nomAgent(user);
     const acte = await this.prisma.acteEngagement.findFirst({
       where: { dossierId: id, agentId: user.id, retireAt: null },
       orderBy: { signeAt: 'desc' },
     });
     if (acte) {
-      return { etat: d.etat, aSigner: false, html: acte.contenuHtml, acte: { signeAt: acte.signeAt.toISOString() } };
+      return { etat: d.etat, aSigner: false, html: acte.contenuHtml, acte: { signeAt: acte.signeAt.toISOString() }, nomAttendu };
     }
     return {
       etat: d.etat,
       aSigner: d.etat === DossierEtat.ENGAGEMENT,
       html: await this.html(d, await this.parametres.get(), null),
       acte: null,
+      nomAttendu,
     };
   }
 
   async signer(
     user: AuthUser,
     id: string,
-    input: { motDePasse: string; luEtApprouve: boolean },
+    input: { nomSignataire: string; luEtApprouve: boolean },
     meta: { ip?: string | null; userAgent?: string | null },
   ) {
     const d = await this.charger(user, id);
     if (d.etat !== DossierEtat.ENGAGEMENT) throw new ConflictException('Acte d’engagement déjà signé');
     if (input.luEtApprouve !== true) throw new BadRequestException('Cochez « Lu et approuvé » pour signer');
-    const compte = await this.prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
-    if (!compte || !(await bcrypt.compare(input.motDePasse ?? '', compte.passwordHash))) {
-      throw new ForbiddenException('Mot de passe incorrect');
+    const nomAttendu = await this.nomAgent(user);
+    if (!nomSignatureCorrespond(input.nomSignataire ?? '', nomAttendu)) {
+      throw new ForbiddenException(`Le nom saisi ne correspond pas à votre nom : ${nomAttendu}`);
     }
 
     const params = await this.parametres.get();
@@ -126,6 +134,7 @@ export class EngagementService {
           agentId: user.id,
           contenuHtml,
           versionTexte,
+          nomSignataire: input.nomSignataire.trim().slice(0, 200),
           signeAt: now,
           ip: meta.ip?.slice(0, 100) ?? null,
           userAgent: meta.userAgent?.slice(0, 300) ?? null,

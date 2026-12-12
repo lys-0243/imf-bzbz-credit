@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@n
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
-import { Equals, IsBoolean, IsString } from 'class-validator';
+import { Equals, IsBoolean, IsString, MaxLength } from 'class-validator';
 import type { Request } from 'express';
 import { CurrentUser } from '../identity/current-user.decorator';
 import { JwtAuthGuard } from '../identity/jwt-auth.guard';
@@ -10,9 +10,10 @@ import { Roles, RolesGuard } from '../identity/roles.guard';
 import { EngagementService } from './engagement.service';
 
 class SignerActeDto {
-  @ApiProperty({ description: 'Mot de passe de l’agent (confirmation de la signature)' })
+  @ApiProperty({ example: 'Nadine Ilunga', description: 'Nom complet de l’agent, tapé comme signature' })
   @IsString()
-  motDePasse!: string;
+  @MaxLength(200)
+  nomSignataire!: string;
 
   @ApiProperty({ example: true, description: 'Case « Lu et approuvé » cochée' })
   @IsBoolean()
@@ -47,7 +48,7 @@ export class EngagementController {
       'Aucun travail n’est possible sur le dossier avant cette signature.',
   })
   @ApiParam({ name: 'id', description: 'ID du dossier' })
-  @ApiResponse({ status: 403, description: 'Mot de passe incorrect ou dossier d’un autre agent' })
+  @ApiResponse({ status: 403, description: 'Nom ne correspondant pas au compte, ou dossier d’un autre agent' })
   @ApiResponse({ status: 409, description: 'Acte déjà signé' })
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
