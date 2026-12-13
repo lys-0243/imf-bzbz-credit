@@ -5,6 +5,7 @@ import {
   chiffresResumeExecutif,
   etatResumeExecutif,
   libelleCycle,
+  lireSectionsIa,
   normalizeFormulaires,
   normaliserResumeExecutif,
   resumeExecutifHtml,
@@ -161,4 +162,24 @@ test('resumeExecutifHtml', () => {
 test('libelleCycle', () => {
   assert.equal(libelleCycle(1), '1ère');
   assert.equal(libelleCycle(2), '2e');
+});
+
+describe('lireSectionsIa', () => {
+  const complet = {
+    presentation: 'a', contexte: 'b', analyse: 'c', releveBancaire: 'd', garanties: 'e', ratios: 'f',
+  };
+  test('JSON complet', () => {
+    assert.deepEqual(lireSectionsIa(JSON.stringify(complet)), complet);
+  });
+  test('bloc ```json', () => {
+    assert.deepEqual(lireSectionsIa('Voici :\n```json\n' + JSON.stringify(complet) + '\n```'), complet);
+  });
+  test('clé manquante ou vide → null', () => {
+    const { ratios: _r, ...sans } = complet;
+    assert.equal(lireSectionsIa(JSON.stringify(sans)), null);
+    assert.equal(lireSectionsIa(JSON.stringify({ ...complet, ratios: '  ' })), null);
+  });
+  test('texte non JSON → null', () => {
+    assert.equal(lireSectionsIa('Je ne peux pas répondre.'), null);
+  });
 });

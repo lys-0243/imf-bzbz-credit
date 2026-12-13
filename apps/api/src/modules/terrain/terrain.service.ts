@@ -335,6 +335,11 @@ export class TerrainService {
         'Les données du dossier ont changé depuis l’avis IA : régénérez-le avant le résumé',
       );
     }
+    if (estProduitPilote(d.produit.code)) {
+      // Crédit AGR : résumé structuré (chiffres du dossier, paragraphes IA à valider).
+      const resumeExecutif = await this.resumeExecutif.generer(id);
+      return { rapportTexte: '', pronosticId: courant.pronostic.id, resumeExecutif };
+    }
     const avisIa = this.resumeExecutif.avisPourResume(courant.pronostic);
 
     const payload = (d.payload ?? {}) as Record<string, any>;

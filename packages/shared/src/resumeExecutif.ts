@@ -273,3 +273,25 @@ ${corps}
 <p style="text-align:right;margin:0;font-weight:600">${esc(signataire)}</p>
 </div>`;
 }
+
+/** Paragraphes renvoyés par le LLM (JSON, éventuellement dans un bloc ```json) ; null si incomplet. */
+export function lireSectionsIa(texte: string): Record<SectionResume, string> | null {
+  const debut = texte.indexOf('{');
+  const fin = texte.lastIndexOf('}');
+  if (debut < 0 || fin <= debut) return null;
+  let o: unknown;
+  try {
+    o = JSON.parse(texte.slice(debut, fin + 1));
+  } catch {
+    return null;
+  }
+  if (!o || typeof o !== 'object') return null;
+  const r = o as Record<string, unknown>;
+  const sections = {} as Record<SectionResume, string>;
+  for (const k of SECTIONS_RESUME) {
+    const v = r[k];
+    if (typeof v !== 'string' || !v.trim()) return null;
+    sections[k] = v.trim();
+  }
+  return sections;
+}

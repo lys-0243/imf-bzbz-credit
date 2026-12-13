@@ -1,13 +1,18 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Pronostic } from '@prisma/client';
 import {
   chiffresResumeExecutif,
+  demandeInitiale,
+  identiteDemandeur,
+  lireSectionsIa,
   estProduitPilote,
   etatResumeExecutif,
   nomSignatureCorrespond,
@@ -28,6 +33,8 @@ import {
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ParametresService } from '../parametres/parametres.service';
+import { LLM_PROVIDER, type LlmProvider } from '../llm/llm.provider';
+import { redactPii } from '../llm/redact-pii';
 import { ScoringService } from '../scoring/scoring.service';
 
 export type EtatResume = {
@@ -47,7 +54,10 @@ export class ResumeExecutifService {
     private readonly prisma: PrismaService,
     private readonly scoring: ScoringService,
     private readonly parametres: ParametresService,
+    @Inject(LLM_PROVIDER) private readonly llm: LlmProvider,
   ) {}
+
+  private readonly logger = new Logger(ResumeExecutifService.name);
 
   /** Avis IA (après recalcul par le moteur) tel que repris dans le résumé. */
   avisPourResume(p: Pick<Pronostic, 'avis' | 'facts' | 'evaluation'>) {
@@ -224,5 +234,106 @@ export class ResumeExecutifService {
       },
     };
     await this.ecrire(dossierId, data, texteResumeExecutif(data, chiffres));
+  }
+
+  /**
+   * Génère les 6 paragraphes (IA, sinon règles) à partir d'un pronostic à jour,
+   * les enregistre en brouillon et renvoie l'état du résumé.
+   */
+  async generer(dossierId: string): Promise<EtatResume | null> {
+    const { ctx, courant, chiffres } = await this.contexte(dossierId);
+    if (!courant) {
+      throw new BadRequestException('Générez d’abord l’avis et le montant proposés par l’IA : le résumé s’appuie dessus');
+    }
+    if (!courant.aJour) {
+      throw new ConflictException('Les données du dossier ont changé depuis l’avis IA : régénérez-le avant le résumé');
+    }
+    const actuel = await this.lire(dossierId);
+    const avisIa = this.avisPourResume(courant.pronostic);
+    const regles = this.paragraphesParRegles(ctx, chiffres, avisIa, actuel.manuel);
+    const ia = await this.paragraphesIa(ctx, chiffres, avisIa, actuel.manuel);
+    const sections = ia ?? regles;
+    // Le nom, la date de naissance et l'adresse ne partent jamais au LLM : ils sont
+    // ajoutés ici, en tête de la présentation.
+    if (ia) sections.presentation = `${this.introPresentation(ctx)} ${ia.presentation}`.trim();
+    await this.enregistrerGeneration(dossierId, sections, courant.pronostic.id);
+    return this.etat(dossierId);
+  }
+
+  private introPresentation(ctx: DossierContexte): string {
+    const id = identiteDemandeur(ctx.payload ?? {});
+    const nom = id.nomComplet || ctx.client.fullName;
+    const parts = [nom];
+    if (id.dateNaissance) parts.push(`né(e) le ${new Date(id.dateNaissance).toLocaleDateString('fr-FR')}`);
+    if (id.adresseDomicile) parts.push(`résidant ${id.adresseDomicile}`);
+    return `${parts.join(', ')}.`;
+  }
+
+  private async paragraphesIa(
+    ctx: DossierContexte,
+    chiffres: ChiffresResume,
+    avisIa: ReturnType<ResumeExecutifService['avisPourResume']>,
+    manuel: ResumeExecutifData['manuel'],
+  ): Promise<Record<SectionResume, string> | null> {
+    if (!this.llm.isConfigured()) return null;
+    const donnees = redactPii({
+      produit: ctx.produit.label,
+      chiffres,
+      soldesEnCompte: { usd: manuel.soldeUsd || null, cdf: manuel.soldeCdf || null },
+      demande: demandeInitiale(ctx),
+      analyse: ctx.analyse,
+      garanties: { demandeur: ctx.formulaires.CF5_1_DEMANDEUR, garant: ctx.formulaires.CF5_1_GARANT },
+      garant: ctx.formulaires.CF4,
+      avisIa,
+    });
+    try {
+      const res = await this.llm.complete({
+        json: true,
+        system: [
+          'Tu es un agent de crédit d’une IMF en RDC. Tu rédiges les paragraphes du « Résumé exécutif de la demande de crédit AGR », en français professionnel, sans markdown.',
+          'Réponds par un objet JSON aux clés exactes : presentation, contexte, analyse, releveBancaire, garanties, ratios. Chaque valeur est un paragraphe de 1 à 4 phrases.',
+          'presentation : activité du client, ancienneté, lieux (le nom, la date de naissance et l’adresse sont ajoutés par l’application : ne les écris pas, commence par « Le client »). contexte : montant sollicité, usage du crédit, cycle et crédit précédent. analyse : phrase d’introduction au tableau chiffré (qualité du chiffre d’affaires, des coûts, des dépenses). releveBancaire : mouvements et soldes en compte ; si aucun solde n’est fourni, écris que le relevé est à joindre. garanties : garant, caution déposée et biens donnés en garantie. ratios : appréciation des ratios de `avisIa.ratios`.',
+          'Cite uniquement les chiffres présents dans les données ; n’en calcule ni n’en invente aucun. Ne contredis jamais `avisIa`. N’écris pas de recommandation finale : elle est ajoutée par l’application.',
+        ].join('\n'),
+        user: `Données du dossier :\n${JSON.stringify(donnees, null, 2)}`,
+      });
+      const sections = lireSectionsIa(res.text);
+      if (!sections) this.logger.warn('Résumé exécutif : réponse IA incomplète, paragraphes par règles');
+      return sections;
+    } catch (e) {
+      this.logger.warn(`Résumé exécutif : échec IA (${e instanceof Error ? e.message : e}), paragraphes par règles`);
+      return null;
+    }
+  }
+
+  /** Paragraphes sans IA : phrases simples à partir des chiffres et de l'avis. */
+  paragraphesParRegles(
+    ctx: DossierContexte,
+    c: ChiffresResume,
+    avisIa: ReturnType<ResumeExecutifService['avisPourResume']>,
+    manuel: ResumeExecutifData['manuel'],
+  ): Record<SectionResume, string> {
+    const m = (n: number | null) =>
+      n == null ? '—' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${c.devise}`;
+    const demande = demandeInitiale(ctx);
+    const experience = demande.business.experience ? `, depuis ${demande.business.experience}` : '';
+    const soldes = [manuel.soldeUsd && `${manuel.soldeUsd} USD`, manuel.soldeCdf && `${manuel.soldeCdf} CDF`].filter(Boolean);
+    const respectes = avisIa.ratios.filter((r) => r.respecte).length;
+    return {
+      presentation: `${this.introPresentation(ctx)} Le client exerce dans le secteur ${c.typeActivite || 'déclaré'}${experience}.`,
+      contexte: `Une demande de crédit d’un montant de ${m(c.montantSollicite)} a été introduite par le client${c.objet ? ` pour : ${c.objet}` : ''}. Le client est à son ${c.cycle <= 1 ? 'premier' : `${c.cycle}e`} cycle de crédit.`,
+      analyse: c.compteResultat
+        ? `Sur base des données collectées sur l’activité du client, les revenus mensuels se présentent comme suit ; la capacité de paiement mensuelle est de ${m(c.compteResultat.capacitePaiement)}.`
+        : 'Les données financières de l’activité (fiche CF2) restent à compléter.',
+      releveBancaire: soldes.length
+        ? `Le relevé bancaire du client indique un solde de ${soldes.join(' et ')}.`
+        : 'Le relevé de compte du client est à joindre au dossier.',
+      garanties: c.garanties.total
+        ? `Le crédit est garanti par des biens évalués à ${m(c.garanties.total)} au total (voir le tableau ci-dessous).`
+        : 'Les garanties restent à évaluer (fiche CF5).',
+      ratios: avisIa.ratios.length
+        ? `${respectes} ratio(s) sur ${avisIa.ratios.length} respectent la norme. ${avisIa.justification ?? ''}`.trim()
+        : 'Les ratios n’ont pas pu être calculés.',
+    };
   }
 }
