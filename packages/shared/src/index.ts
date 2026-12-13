@@ -1063,6 +1063,7 @@ export * from './dossierSynthese';
 export * from './documentsHtml';
 export * from './acteEngagementTexte';
 export * from './acteEngagement';
+export * from './resumeExecutif';
 export * from './workflow';
 export * from './scoreCredit';
 export * from './rapportAnalyse';
