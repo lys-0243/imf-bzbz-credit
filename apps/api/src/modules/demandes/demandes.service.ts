@@ -9,6 +9,7 @@ import {
   clientFieldsFromPayload,
   dernierPretDuHistorique,
   parseReceptionPayloadAgainstProduit,
+  normaliserTelephoneRdc,
 } from '@imf/shared';
 import { ZodError } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -64,6 +65,8 @@ export class DemandesService {
       historiqueCount: res.historique.length,
       // Dernier crédit connu : prérempli (non modifiable) dans la CF1 de l'agent.
       dernierPret: dernierPretDuHistorique(res.historique),
+      // Numéro connu du CBS : la fiche signale un numéro modifié à la réception.
+      telephoneCbs: res.kyc?.telephone ?? null,
       checkedAt: new Date().toISOString(),
     };
   }
@@ -72,6 +75,22 @@ export class DemandesService {
    * Instantané core banking figé dans le dossier. Réception : compte obligatoire.
    * Autres rôles : facultatif (indisponibilité du CBS → pas d'instantané, saisie libre en CF1).
    */
+  /**
+   * Réception : le numéro doit être confirmé avec le client (case obligatoire) et au
+   * format RDC ; il est enregistré normalisé (+243 suivi de 9 chiffres).
+   */
+  private controlerTelephone(user: AuthUser, payload: Record<string, any>) {
+    if (user.role !== Role.RECEPTION) return;
+    if (payload.telephoneConfirme !== true) {
+      throw new BadRequestException(
+        'Confirmez le numéro de téléphone avec le client (cochez la case ; mettez l’application à jour si elle n’apparaît pas)',
+      );
+    }
+    const tel = normaliserTelephoneRdc(payload.telephone);
+    if (!tel) throw new BadRequestException('Numéro de téléphone invalide : format +243 suivi de 9 chiffres');
+    payload.telephone = tel;
+  }
+
   private async instantaneCbs(user: AuthUser, payload: Record<string, any>, produitCode: string) {
     if (user.role === Role.RECEPTION) return this.verifierCompteCbs(payload.numeroCompte, produitCode);
     if (!String(payload.numeroCompte ?? '').trim()) return undefined;
@@ -169,6 +188,7 @@ export class DemandesService {
 
     const produit = await this.resolveProduitActif(produitId);
     const payload = this.validatePayload(payloadRaw, produit);
+    this.controlerTelephone(user, payload);
     payload.bankingLookup = await this.instantaneCbs(user, payload, produit.code);
     const fields = clientFieldsFromPayload(payload);
     const commune = await this.resolveCommune(fields.communeId);
@@ -321,6 +341,7 @@ export class DemandesService {
       );
     }
     const payload = this.validatePayload(payloadRaw, existing.produit);
+    this.controlerTelephone(user, payload);
     payload.bankingLookup = await this.instantaneCbs(user, payload, existing.produit.code);
     const fields = clientFieldsFromPayload(payload);
     const commune = await this.resolveCommune(fields.communeId);

@@ -41,6 +41,7 @@ export type MobileRole = (typeof MOBILE_ROLES)[number];
 export const DOSSIER_ETATS = [
   'ENREGISTRE',
   'EN_ATTENTE_ATTRIBUTION_AGENT',
+  'ENGAGEMENT',
   'AFFECTE',
   'DESCENTE',
   'RAPPORT_AGENT',
@@ -148,6 +149,8 @@ export const receptionPayloadSchema = z
     numeroPiece: z.string().min(1),
     sexe: z.enum(SEXES),
     telephone: z.string().min(1),
+    /** La réception a confirmé le numéro avec le client (obligatoire à la réception). */
+    telephoneConfirme: z.boolean().optional(),
     email: z.union([z.string().email(), z.literal('')]).optional(),
     etatCivil: z.enum(ETATS_CIVILS),
     adresseDomicile: z.string().min(1),
@@ -193,6 +196,8 @@ export const receptionPayloadSchema = z
           .nullable()
           .optional(),
         checkedAt: z.string().optional(),
+        /** Téléphone connu du CBS (KYC) au moment de la réception. */
+        telephoneCbs: z.string().nullable().optional(),
       })
       .optional(),
   })
@@ -870,6 +875,7 @@ export function formatProduitBornesHint(p: ProduitBornes): string {
 export const DOSSIER_ETAT_LABELS: Record<DossierEtat, string> = {
   ENREGISTRE: 'Enregistré',
   EN_ATTENTE_ATTRIBUTION_AGENT: "En attente d'attribution agent",
+  ENGAGEMENT: 'Acte d’engagement à signer',
   AFFECTE: 'Affecté à un agent',
   DESCENTE: 'Descente terrain',
   RAPPORT_AGENT: 'Rapport agent',
@@ -1059,8 +1065,14 @@ export * from './formulaires';
 export * from './documents';
 export * from './dossierSynthese';
 export * from './documentsHtml';
+export * from './acteEngagementTexte';
+export * from './acteEngagement';
+export * from './resumeExecutif';
 export * from './workflow';
 export * from './scoreCredit';
 export * from './rapportAnalyse';
 export * from './assistant';
 export * from './manuels';
+export * from './apiLocale';
+export * from './releveCbs';
+export * from './telephone';

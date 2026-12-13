@@ -15,6 +15,7 @@ import {
   type DossierEtat,
   type FamilleProduit,
   type ProduitCreditDto,
+  libelleTelephone,
 } from '@imf/shared';
 import { ApiError, apiFetch } from '../../lib/api';
 import { dashStyles } from '../dashboard/DashboardShell';
@@ -182,7 +183,8 @@ export function ReceptionDetail({ id }: { id: string }) {
 
   const attributionDate = useMemo(() => {
     if (!d) return null;
-    const affecte = (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
+    const affecte = (d.transitions || []).find((t) => t.toEtat === 'ENGAGEMENT') ??
+      (d.transitions || []).find((t) => t.toEtat === 'AFFECTE');
     return affecte ? affecte.createdAt : d.agentValideAt || null;
   }, [d]);
 
@@ -274,7 +276,7 @@ export function ReceptionDetail({ id }: { id: string }) {
         />
         <InfoRow label="N° de pièce" value={displayVal(p.numeroPiece)} />
         <InfoRow label="Genre" value={displayVal(p.sexe)} />
-        <InfoRow label="Téléphone" value={displayVal(p.telephone)} />
+        <InfoRow label="Téléphone" value={libelleTelephone(p)} />
         <InfoRow label="E-mail" value={displayVal(p.email)} />
         <InfoRow
           label="État civil"

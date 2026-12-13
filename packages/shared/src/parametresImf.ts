@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_ACTE_ENGAGEMENT, acteEngagementTexteSchema } from './acteEngagementTexte';
 import { TAUX_PAR_TRANCHE } from './cf2Analyse';
 import { DEFAULT_GRILLE_SCORE, grilleScoreSchema, normalizeGrilleScore } from './scoreCredit';
 
@@ -56,6 +57,8 @@ export const parametresImfSchema = z.object({
       }),
     )
     .min(1),
+  /** Texte de l'acte d'engagement signé par l'agent pour chaque dossier. */
+  acteEngagement: acteEngagementTexteSchema,
 });
 
 export type ParametresImf = z.infer<typeof parametresImfSchema>;
@@ -100,6 +103,7 @@ export const DEFAULT_PARAMETRES_IMF: ParametresImf = {
   },
   grilleScore: DEFAULT_GRILLE_SCORE,
   grilleTaux: TAUX_PAR_TRANCHE.map((t) => ({ ...t })),
+  acteEngagement: DEFAULT_ACTE_ENGAGEMENT,
 };
 
 /** Fusionne une valeur stockée avec les défauts ; invalide → défauts. */
@@ -113,6 +117,9 @@ export function normalizeParametresImf(raw: unknown): ParametresImf {
     delaisCiblesJours: { ...DEFAULT_PARAMETRES_IMF.delaisCiblesJours, ...(src.delaisCiblesJours ?? {}) },
     grilleScore: normalizeGrilleScore(src.grilleScore),
     grilleTaux: src.grilleTaux?.length ? src.grilleTaux : DEFAULT_PARAMETRES_IMF.grilleTaux,
+    acteEngagement: acteEngagementTexteSchema.safeParse(src.acteEngagement).success
+      ? src.acteEngagement!
+      : DEFAULT_PARAMETRES_IMF.acteEngagement,
   };
   const parsed = parametresImfSchema.safeParse(merged);
   return parsed.success ? parsed.data : DEFAULT_PARAMETRES_IMF;

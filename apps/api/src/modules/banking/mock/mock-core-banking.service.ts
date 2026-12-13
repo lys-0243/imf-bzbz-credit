@@ -5,14 +5,17 @@ import type {
   BankingKyc,
   BankingLookupResult,
   BankingNotifyResult,
+  BankingReleve,
 } from '@imf/shared';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { CoreBankingPort } from '../core-banking.port';
+import { genererReleveMock } from './releve-mock';
 import { computeMockScore } from './score-formulas';
 
 type MockClient = {
   numeroCompte: string;
+  codeClient?: string;
   ouvertLe?: string;
   cas?: string;
   kyc: BankingKyc;
@@ -77,6 +80,20 @@ export class MockCoreBankingService implements CoreBankingPort {
       score,
       ouvertLe: client.ouvertLe ?? null,
     };
+  }
+
+  async releveCompte(input: { numeroCompte: string; du: string; au: string }): Promise<BankingReleve | null> {
+    const client = this.byAccount.get(input.numeroCompte.trim().toUpperCase());
+    if (!client) return null;
+    const k = client.kyc;
+    return genererReleveMock({
+      numeroCompte: client.numeroCompte,
+      codeClient: client.codeClient ?? `BBA${client.numeroCompte.slice(-6)}`,
+      intitule: [k.nom, k.postNom].filter(Boolean).join(' ').toUpperCase() + (k.prenom ? ` ${k.prenom}` : ''),
+      cas: client.cas,
+      du: input.du,
+      au: input.au,
+    });
   }
 
   async notifyDecision(

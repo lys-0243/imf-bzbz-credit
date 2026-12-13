@@ -41,6 +41,7 @@ const RECEPTION_PAYLOAD_EXAMPLE = {
   numeroPiece: 'CD-123456789',
   sexe: 'M',
   telephone: '+243900000001',
+  telephoneConfirme: true,
   email: 'jean.mbala@example.com',
   etatCivil: 'Célibataire',
   adresseDomicile: 'Av. de la Paix, Kinshasa',

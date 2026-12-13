@@ -1,6 +1,7 @@
 [
   {
     "numeroCompte": "1002003001",
+    "codeClient": "BBA3001MU",
     "ouvertLe": "2019-03-12",
     "cas": "fiable_historique_solde",
     "kyc": {
@@ -49,6 +50,7 @@
   },
   {
     "numeroCompte": "1002003002",
+    "codeClient": "BBA3002KA",
     "ouvertLe": "2020-07-01",
     "cas": "credit_en_cours_salaire",
     "kyc": {
@@ -88,6 +90,7 @@
   },
   {
     "numeroCompte": "1002003003",
+    "codeClient": "BBA3003IL",
     "ouvertLe": "2018-01-20",
     "cas": "credit_en_cours_agr",
     "kyc": {
@@ -127,6 +130,7 @@
   },
   {
     "numeroCompte": "1002003004",
+    "codeClient": "BBA3004TS",
     "ouvertLe": "2021-05-08",
     "cas": "retard_passe",
     "kyc": {
@@ -175,6 +179,7 @@
   },
   {
     "numeroCompte": "1002003005",
+    "codeClient": "BBA3005NT",
     "ouvertLe": "2017-11-11",
     "cas": "defaut",
     "kyc": {
@@ -214,6 +219,7 @@
   },
   {
     "numeroCompte": "1002003006",
+    "codeClient": "BBA3006KA",
     "ouvertLe": "2025-08-01",
     "cas": "nouveau_historique_vide",
     "kyc": {
@@ -234,6 +240,7 @@
   },
   {
     "numeroCompte": "1002003007",
+    "codeClient": "BBA3007KA",
     "ouvertLe": "2022-09-14",
     "cas": "kyc_partiel",
     "kyc": {
@@ -264,6 +271,7 @@
   },
   {
     "numeroCompte": "1002003008",
+    "codeClient": "BBA3008MP",
     "ouvertLe": "2016-02-29",
     "cas": "credit_en_cours_long_terme",
     "kyc": {
@@ -303,6 +311,7 @@
   },
   {
     "numeroCompte": "1002003009",
+    "codeClient": "BBA3009NG",
     "ouvertLe": "2023-01-05",
     "cas": "credit_en_cours_personnel",
     "kyc": {
@@ -333,6 +342,7 @@
   },
   {
     "numeroCompte": "1002003010",
+    "codeClient": "BBA3010MW",
     "ouvertLe": "2015-10-10",
     "cas": "mixte_solde_et_retard",
     "kyc": {

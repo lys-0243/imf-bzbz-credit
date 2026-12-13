@@ -46,6 +46,8 @@ Comptes seed :
 - Swagger : http://localhost:3001/api  
 - Web : http://localhost:3000 (réception → `/reception`, agent → `/agent`, RC → `/responsable-credit`, analyste → `/analyste`, conformité → `/conformite`, DG / DGA / CA → `/direction`, admin → `/admin`)
 - Mobile : Expo (émulateur Android → API `http://10.0.2.2:3001` ; appareil → IP LAN via `EXPO_PUBLIC_API_URL`)
+
+**Local et production sont séparés.** En développement (`npm run dev:web`, `npm run dev:mobile`), le web et le mobile n'appellent que l'API locale (localhost, `10.0.2.2` ou une IP du réseau local) : une URL en ligne dans l'environnement (ex. `https://api.lepasteur.store`) est ignorée, avec un avertissement `[dev]` dans la console. Le back-office en ligne (web.lepasteur.store) et les builds EAS utilisent l'API en ligne. Règle dans `packages/shared/src/apiLocale.ts`.
 - Réception web : http://localhost:8081 (app mobile compilée pour le navigateur ; API sur le même hôte que la page, port 3001, ou `EXPO_PUBLIC_WEB_API_URL`). L'origine doit figurer dans `WEB_ORIGIN`.
 
 ## Application mobile Android (APK de test)

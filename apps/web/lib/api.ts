@@ -1,5 +1,25 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { urlApiDeveloppement } from '@imf/shared';
+
+const API_LOCALE = 'http://localhost:3001';
+
+/**
+ * Production (build Render) : NEXT_PUBLIC_API_URL, soit l'API en ligne.
+ * Développement (`next dev`) : uniquement l'API locale ; une URL en ligne
+ * présente dans l'environnement est ignorée.
+ */
+function resoudreApiUrl(): string {
+  const configuree = process.env.NEXT_PUBLIC_API_URL;
+  if (process.env.NODE_ENV === 'production') return configuree || API_LOCALE;
+  const { url, ignoree } = urlApiDeveloppement(configuree, API_LOCALE);
+  if (ignoree) {
+    console.warn(
+      `[dev] NEXT_PUBLIC_API_URL=${ignoree} ignorée : en local, le web n'appelle que l'API locale (${url}).`,
+    );
+  }
+  return url;
+}
+
+const API_URL = resoudreApiUrl();
 
 const TOKEN_KEY = 'imf_web_token';
 const USER_KEY = 'imf_web_user';

@@ -76,7 +76,7 @@ export class AffectationController {
   @ApiOperation({
     summary: 'Affecter à un agent',
     description:
-      'Passe le dossier à l’état AFFECTE et notifie l’agent. Si l’agent n’est pas le n°1 de la suggestion IA, ' +
+      'Passe le dossier à l’état ENGAGEMENT : l’agent doit signer l’acte d’engagement avant tout travail. Si l’agent n’est pas le n°1 de la suggestion IA, ' +
       'motifCategorie + motif sont obligatoires : ils sont tracés et réutilisés par les suggestions suivantes.',
   })
   @ApiParam({ name: 'id', description: 'ID du dossier' })

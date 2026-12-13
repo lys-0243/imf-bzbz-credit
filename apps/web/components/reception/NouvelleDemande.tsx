@@ -25,6 +25,7 @@ import {
   SEXES,
   TYPE_PIECE_LABELS,
   TYPES_PIECE,
+  normaliserTelephoneRdc,
   type BankingLookupResult,
   type ProduitCreditDto,
 } from '@imf/shared';
@@ -352,6 +353,9 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
   const [kycKeys, setKycKeys] = useState<IdentKey[]>([]);
   /** La réception a choisi de corriger la fiche core banking. */
   const [editIdentite, setEditIdentite] = useState(false);
+  /** La réception a confirmé le numéro avec le client (obligatoire ; décochée à chaque modification). */
+  const [telConfirme, setTelConfirme] = useState(false);
+  useEffect(() => setTelConfirme(false), [lookup]);
 
   /** Compte inconnu du core banking : message en popup (bloquant). */
   function popupCompteIntrouvable() {
@@ -420,9 +424,13 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
       if (!filled(form.dateNaissance)) missing.push('Date de naissance');
       if (!filled(form.numeroPiece)) missing.push("N° de pièce d'identité");
       if (!idDoc) missing.push("Scan de la pièce d'identité");
-      if (!filled(form.telephone)) missing.push('Téléphone');
+      if (!filled(form.telephone)) missing.push('Téléphone du client');
       if (!filled(form.adresseDomicile)) missing.push('Adresse du domicile');
-      return missingMessage(missing);
+      const manque = missingMessage(missing);
+      if (manque) return manque;
+      if (!normaliserTelephoneRdc(form.telephone)) return 'Numéro de téléphone invalide : +243 suivi de 9 chiffres (ex. 0812345678)';
+      if (!telConfirme) return 'Confirmez le numéro de téléphone avec le client (case à cocher)';
+      return null;
     }
     const missing: string[] = [];
     if (!(form.montantSollicite > 0)) missing.push('Montant sollicité');
@@ -526,7 +534,8 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
         typePiece: form.typePiece,
         numeroPiece: form.numeroPiece.trim(),
         sexe: form.sexe,
-        telephone: form.telephone.trim(),
+        telephone: normaliserTelephoneRdc(form.telephone) ?? form.telephone.trim(),
+        telephoneConfirme: telConfirme,
         email: form.email?.trim() || '',
         etatCivil: form.etatCivil,
         adresseDomicile: form.adresseDomicile.trim(),
@@ -577,7 +586,8 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
   }
 
   const kycMode = Boolean(lookup?.found && lookup.kyc) && !editIdentite;
-  const aCompleter = IDENT_KEYS.filter((k) => !kycKeys.includes(k));
+  // Le téléphone a son propre bloc (toujours modifiable, à confirmer).
+  const aCompleter = IDENT_KEYS.filter((k) => !kycKeys.includes(k) && k !== 'telephone');
 
   function identValue(k: IdentKey): string {
     switch (k) {
@@ -678,6 +688,37 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
         );
       }
     }
+  }
+
+  /** Téléphone : toujours modifiable (même repris du core banking), confirmation obligatoire. */
+  function renderTelephone() {
+    const cbs = lookup?.kyc?.telephone?.trim() || '';
+    const modifie = Boolean(cbs) && normaliserTelephoneRdc(cbs) !== normaliserTelephoneRdc(form.telephone);
+    return (
+      <>
+        <Field label="Téléphone du client" required>
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            className={styles.input}
+            value={form.telephone}
+            placeholder="ex. 0812345678"
+            onChange={(e) => {
+              set('telephone', e.target.value);
+              setTelConfirme(false);
+            }}
+          />
+        </Field>
+        <div className={`${styles.field} ${styles.full}`}>
+          {modifie ? <p className={styles.fieldHint}>Numéro différent de celui du core banking ({cbs}).</p> : null}
+          <label className={dashStyles.acteModalCase}>
+            <input type="checkbox" checked={telConfirme} onChange={(e) => setTelConfirme(e.target.checked)} />
+            <span>Numéro confirmé avec le client</span>
+          </label>
+        </div>
+      </>
+    );
   }
 
   function renderScan() {
@@ -898,7 +939,7 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
                 une information a changé.
               </p>
               <div className={styles.kycList}>
-                {IDENT_KEYS.filter((k) => kycKeys.includes(k)).map((k) => (
+                {IDENT_KEYS.filter((k) => kycKeys.includes(k) && k !== 'telephone').map((k) => (
                   <div key={k} className={styles.infoRow}>
                     <span className={styles.infoLabel}>{IDENT_LABELS[k]}</span>
                     <span className={styles.infoValue}>{identValue(k)}</span>
@@ -911,10 +952,13 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
                   <p className={`${styles.fieldHint} imf-mb-12`}>
                     Le core banking ne fournit pas ces informations.
                   </p>
-                  <div className={styles.fields}>{aCompleter.map((k) => renderIdentField(k))}</div>
+                  <div className={styles.fields}>
+                    {aCompleter.map((k) => renderIdentField(k))}
+                  </div>
                 </>
               ) : null}
               <div className={`${styles.fields} imf-mt-16`}>
+                {renderTelephone()}
                 {renderScan()}
               </div>
             </>
@@ -941,7 +985,8 @@ function Assistant({ produit, onCancel }: { produit: ProduitCreditDto; onCancel:
                 <p className={styles.prefillHint}>Correction de la fiche core banking — vérifiez chaque champ modifié.</p>
               ) : null}
               <div className={styles.fields}>
-                {IDENT_KEYS.map((k) => renderIdentField(k))}
+                {IDENT_KEYS.filter((k) => k !== 'telephone').map((k) => renderIdentField(k))}
+                {renderTelephone()}
                 {renderScan()}
               </div>
             </>

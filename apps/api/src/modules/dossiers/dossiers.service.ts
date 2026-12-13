@@ -24,8 +24,11 @@ import {
   usesAnalyseAgrPack,
   type CyclePrecedent,
   type FormulaireCode,
+  normaliserReleve,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sourcesChecklist } from './sources-checklist';
+import { ResumeExecutifService } from '../terrain/resume-executif.service';
 import { AuditService } from '../audit/audit.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -56,6 +59,7 @@ export class DossiersService {
     private readonly documents: DocumentsService,
     private readonly terrain: TerrainService,
     private readonly parametres: ParametresService,
+    private readonly resumeExecutif: ResumeExecutifService,
   ) {}
 
   async list(user: AuthUser) {
@@ -109,6 +113,10 @@ export class DossiersService {
           include: { actor: { select: { id: true, displayName: true } } },
         },
         cbsEnvois: { orderBy: { createdAt: 'desc' }, take: 1 },
+        actesEngagement: {
+          orderBy: { signeAt: 'asc' },
+          include: { agent: { select: { id: true, displayName: true } } },
+        },
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
@@ -120,7 +128,7 @@ export class DossiersService {
     const anterieurs = await this.prisma.dossier.count({
       where: { clientId: d.clientId, createdAt: { lt: d.createdAt } },
     });
-    const { formulaires, decisions, cbsEnvois, ...rest } = d;
+    const { formulaires, decisions, cbsEnvois, actesEngagement, ...rest } = d;
     const titulaires = {
       userId: user.id,
       agentId: d.agentId,
@@ -128,8 +136,25 @@ export class DossiersService {
       conformiteId: d.conformiteId,
     };
     const montant = montantSouhaiteFromPayload((d.payload ?? {}) as Record<string, any>);
+    const resumeExecutif = await this.resumeExecutif.etat(d.id);
     return {
       ...rest,
+      resumeExecutif,
+      releveCbs: normaliserReleve(d.visite?.releveCbsJson ?? null),
+      sourcesChecklist: {
+        ...sourcesChecklist({
+          agentId: d.agentId,
+          famille: d.produit.famille,
+          payload: d.payload,
+          analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          releveCbsJson: d.visite?.releveCbsJson ?? null,
+          formulaires,
+          actes: actesEngagement,
+        }),
+        resume: resumeExecutif
+          ? { etat: resumeExecutif.etat, signeAt: resumeExecutif.data?.signature?.signeAt ?? null }
+          : null,
+      },
       transitions: d.transitions.map((t) => {
         const a = acteurs.find((x) => x.id === t.actorId);
         return {
@@ -150,6 +175,14 @@ export class DossiersService {
         commentaire: x.commentaire,
         avisIaId: x.avisIaId,
         createdAt: x.createdAt,
+      })),
+      actesEngagement: actesEngagement.map((a) => ({
+        id: a.id,
+        agent: a.agent,
+        signeAt: a.signeAt,
+        retireAt: a.retireAt,
+        motifRetrait: a.motifRetrait,
+        contenuHtml: a.contenuHtml,
       })),
       etape: etapeDeEtat(d.etat),
       titulaires: { agent: d.agent, analyste: d.analyste, conformite: d.conformite },

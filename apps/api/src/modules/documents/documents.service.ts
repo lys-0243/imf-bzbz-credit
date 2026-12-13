@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Piece, Role } from '@prisma/client';
+import { DossierEtat, Piece, Role } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { extname } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -162,11 +162,15 @@ export class DocumentsService {
   ) {
     const d = await this.prisma.dossier.findUnique({
       where: { id: dossierId },
-      select: { agentId: true, createdById: true },
+      select: { agentId: true, createdById: true, etat: true },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     if (user.role === Role.AGENT && d.agentId !== user.id) {
       throw new ForbiddenException('Dossier non assigné à cet agent');
+    }
+    // Rien du dossier (pièces, formulaires, documents) avant la signature de l'acte d'engagement.
+    if (user.role === Role.AGENT && d.etat === DossierEtat.ENGAGEMENT) {
+      throw new ForbiddenException('Acte d’engagement à signer');
     }
     if (user.role === Role.RECEPTION && d.createdById !== user.id) {
       throw new ForbiddenException('Dossier non créé par cet utilisateur');

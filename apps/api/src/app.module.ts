@@ -5,6 +5,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { DemandesModule } from './modules/demandes/demandes.module';
 import { AffectationModule } from './modules/affectation/affectation.module';
+import { EngagementModule } from './modules/engagement/engagement.module';
 import { TerrainModule } from './modules/terrain/terrain.module';
 import { WorkflowModule } from './modules/workflow/workflow.module';
 import { ScoringModule } from './modules/scoring/scoring.module';
@@ -31,6 +32,7 @@ import { ParametresModule } from './modules/parametres/parametres.module';
     ClientsModule,
     AffectationModule,
     TerrainModule,
+    EngagementModule,
     WorkflowModule,
     ScoringModule,
     ManuelsModule,

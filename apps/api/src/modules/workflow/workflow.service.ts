@@ -21,6 +21,7 @@ import {
   ETAPE_DU_TYPE_AVIS,
   montantSouhaiteFromPayload,
   normalizeFormulaire,
+  peutRetirerDossier,
   rapportAnalyseManquants,
   routageApprobationDirection,
   TRANSITIONS_AUTORISEES,
@@ -174,7 +175,30 @@ export class WorkflowService {
       data.agentValideAt = null;
       await tx.visiteTerrain.updateMany({ where: { dossierId: d.id }, data: { completedAt: null } });
     }
+    const retrait = to === DossierEtat.EN_ATTENTE_ATTRIBUTION_AGENT && peutRetirerDossier(d.etat);
+    if (retrait) {
+      // Retrait par le RC : l'agent perd l'accès, son travail (visite, pièces, saisies) reste au dossier.
+      data.agent = { disconnect: true };
+    }
     await tx.dossier.update({ where: { id: d.id }, data });
+    if (retrait && d.agentId) {
+      const agent = await tx.user.findUnique({ where: { id: d.agentId }, select: { displayName: true } });
+      await tx.acteEngagement.updateMany({
+        where: { dossierId: d.id, agentId: d.agentId, retireAt: null },
+        data: { retireAt: now, retireParId: user.id, motifRetrait: motif },
+      });
+      await this.audit.log(
+        {
+          dossierId: d.id,
+          actorId: user.id,
+          action: 'DOSSIER_RETIRE',
+          entityType: 'DOSSIER',
+          entityId: d.id,
+          payload: { agentId: d.agentId, agentName: agent?.displayName ?? null, etatAuRetrait: d.etat, motif },
+        },
+        tx,
+      );
+    }
 
     if (opts.decision) {
       const dec = await tx.decisionHumaine.create({

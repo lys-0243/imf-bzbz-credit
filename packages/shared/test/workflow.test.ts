@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   actionsDisponibles,
   DEFAULT_PARAMETRES_IMF,
+  DOSSIER_ETAT_LABELS,
+  ETATS_RETIRABLES,
+  peutRetirerDossier,
   etapeDeEtat,
   montantEnUsd,
   REGLES_TRANSITION,
@@ -105,5 +108,48 @@ describe('Seuil du Conseil d’administration', () => {
     assert.equal(montantEnUsd(1_400_000, 'CDF', p), 500);
     assert.equal(requiertApprobationCa(1_400_000, p, 'CDF'), false);
     assert.equal(requiertApprobationCa(1_500_000, p, 'CDF'), true);
+  });
+});
+
+describe('Acte d’engagement et retrait', () => {
+  test('l’attribution mène à ENGAGEMENT, plus à AFFECTE', () => {
+    assert.equal(verifierTransition({ from: 'EN_ATTENTE_ATTRIBUTION_AGENT', to: 'ENGAGEMENT', role: 'RESPONSABLE_CREDIT' }).ok, true);
+    assert.equal(verifierTransition({ from: 'EN_ATTENTE_ATTRIBUTION_AGENT', to: 'AFFECTE', role: 'RESPONSABLE_CREDIT' }).ok, false);
+  });
+
+  test('seul l’agent titulaire signe : ENGAGEMENT → AFFECTE', () => {
+    assert.equal(verifierTransition({ from: 'ENGAGEMENT', to: 'AFFECTE', role: 'AGENT', titulaires: titulaires({ userId: 'ag' }) }).ok, true);
+    assert.equal(verifierTransition({ from: 'ENGAGEMENT', to: 'AFFECTE', role: 'AGENT', titulaires: titulaires({ userId: 'autre' }) }).ok, false);
+    assert.equal(verifierTransition({ from: 'ENGAGEMENT', to: 'AFFECTE', role: 'ADMIN' }).ok, false);
+  });
+
+  test('l’agent ne peut pas refuser', () => {
+    assert.equal(verifierTransition({ from: 'ENGAGEMENT', to: 'EN_ATTENTE_ATTRIBUTION_AGENT', role: 'AGENT', motif: 'x' }).ok, false);
+  });
+
+  test('le RC retire avec motif depuis chaque état retirable', () => {
+    assert.deepEqual([...ETATS_RETIRABLES], ['ENGAGEMENT', 'AFFECTE', 'DESCENTE', 'RETOUR_AGENT']);
+    for (const from of ETATS_RETIRABLES) {
+      assert.equal(peutRetirerDossier(from), true);
+      assert.equal(verifierTransition({ from, to: 'EN_ATTENTE_ATTRIBUTION_AGENT', role: 'RESPONSABLE_CREDIT', motif: ' ' }).ok, false);
+      assert.equal(verifierTransition({ from, to: 'EN_ATTENTE_ATTRIBUTION_AGENT', role: 'RESPONSABLE_CREDIT', motif: 'Agent malade' }).ok, true);
+      assert.ok(
+        actionsDisponibles(from, 'RESPONSABLE_CREDIT').some(
+          (a) => a.to === 'EN_ATTENTE_ATTRIBUTION_AGENT' && a.label === 'Retirer le dossier à l’agent',
+        ),
+      );
+    }
+  });
+
+  test('pas de retrait une fois le dossier soumis', () => {
+    for (const from of ['ANALYSTE', 'CONFORMITE', 'EN_ATTENTE_VALIDATION_RC'] as const) {
+      assert.equal(peutRetirerDossier(from), false);
+      assert.equal(verifierTransition({ from, to: 'EN_ATTENTE_ATTRIBUTION_AGENT', role: 'RESPONSABLE_CREDIT', motif: 'x' }).ok, false);
+    }
+  });
+
+  test('ENGAGEMENT compte dans l’étape agent et a son libellé', () => {
+    assert.equal(etapeDeEtat('ENGAGEMENT'), 'AGENT');
+    assert.equal(DOSSIER_ETAT_LABELS.ENGAGEMENT, 'Acte d’engagement à signer');
   });
 });

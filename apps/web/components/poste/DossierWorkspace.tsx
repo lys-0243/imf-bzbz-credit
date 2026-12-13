@@ -10,6 +10,7 @@ import { DossierDetailView } from '../dashboard/DossierDetailView';
 import { PageError, PageStateBlock } from '../dashboard/PageState';
 import { BrouillonProvider, useBrouillon } from './brouillon';
 import { AvisCard, VueAnalyse, VueConformite, VueControle, VueSynthese } from './Copilote';
+import { ActesEngagement } from './ActesEngagement';
 import { DecisionBar } from './DecisionBar';
 import { ParcoursChronologie, PointsRetour } from './ParcoursChronologie';
 import { ParcoursStepper } from './ParcoursStepper';
@@ -238,7 +239,12 @@ function Workspace({ d, base, reload }: { d: DossierPoste; base: string; reload:
             extraTabContent={{
               decision: <Travail d={d} role={role} onFait={apresDecision} />,
               synthese: <SyntheseDecision d={d} />,
-              parcours: <ParcoursChronologie d={d} />,
+              parcours: (
+                <>
+                  <ActesEngagement d={d} />
+                  <ParcoursChronologie d={d} />
+                </>
+              ),
             }}
             bottomInset={d.actions.length ? 76 : 0}
             sansBoutonsFlottants

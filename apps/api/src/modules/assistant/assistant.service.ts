@@ -53,6 +53,8 @@ import {
   NOM_ASSISTANT_IA,
   MOTIF_ECART_AFFECTATION_LABELS,
   type MotifEcartAffectation,
+  normaliserResumeExecutif,
+  texteResumePourIa,
 } from '@imf/shared';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { empreinte, masquerIdentite } from '../../common/stable';
@@ -176,6 +178,8 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     if (!d) throw new NotFoundException('Dossier introuvable');
     if (user.role === Role.AGENT) {
       if (type !== 'PRECONTROLE' || d.agentId !== user.id) throw new ForbiddenException('Avis non accessible');
+      // Pas d'avis (lecture ni génération) avant la signature de l'acte d'engagement.
+      if (d.etat === DossierEtat.ENGAGEMENT) throw new ForbiddenException('Acte d’engagement à signer');
     } else if (!ROLES_LECTURE.includes(user.role)) {
       throw new ForbiddenException('Avis non accessible');
     }
@@ -421,19 +425,27 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     const depuis = new Date(Date.now() - 180 * 86_400_000);
+    // Agents à qui le RC a retiré ce dossier : jamais re-suggérés pour lui.
+    const retraits = await this.prisma.auditLog.findMany({
+      where: { dossierId, action: 'DOSSIER_RETIRE' },
+      select: { payload: true },
+    });
+    const retires = retraits
+      .map((r) => (r.payload as { agentId?: string } | null)?.agentId)
+      .filter((x): x is string => typeof x === 'string');
     const agents = await this.prisma.user.findMany({
-      where: { role: Role.AGENT, disabledAt: null },
+      where: { role: Role.AGENT, disabledAt: null, id: { notIn: retires } },
       include: {
         zone: { select: { id: true, name: true } },
         dossiersAgent: {
-          where: { OR: [{ createdAt: { gte: depuis } }, { etat: { in: [DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] } }] },
+          where: { OR: [{ createdAt: { gte: depuis } }, { etat: { in: [DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] } }] },
           select: {
             id: true,
             etat: true,
             agentValideAt: true,
             client: { select: { communeId: true } },
             transitions: {
-              where: { toEtat: { in: [DossierEtat.AFFECTE, DossierEtat.RETOUR_AGENT] } },
+              where: { toEtat: { in: [DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.RETOUR_AGENT] } },
               select: { toEtat: true, createdAt: true },
             },
           },
@@ -448,7 +460,10 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       for (const x of a.dossiersAgent) {
         if (x.client.communeId) communes[x.client.communeId] = (communes[x.client.communeId] ?? 0) + 1;
         retours += x.transitions.filter((t) => t.toEtat === DossierEtat.RETOUR_AGENT).length;
-        const affecte = x.transitions.find((t) => t.toEtat === DossierEtat.AFFECTE);
+        // Date d'attribution : vers ENGAGEMENT (à défaut AFFECTE pour les dossiers antérieurs).
+        const affecte =
+          x.transitions.find((t) => t.toEtat === DossierEtat.ENGAGEMENT) ??
+          x.transitions.find((t) => t.toEtat === DossierEtat.AFFECTE);
         if (affecte && x.agentValideAt) {
           delais += (x.agentValideAt.getTime() - affecte.createdAt.getTime()) / 86_400_000;
           nbDelais++;
@@ -461,7 +476,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         zoneName: a.zone?.name ?? null,
         communes,
         charge: a.dossiersAgent.filter((x) =>
-          ([DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] as DossierEtat[]).includes(x.etat),
+          ([DossierEtat.ENGAGEMENT, DossierEtat.AFFECTE, DossierEtat.DESCENTE, DossierEtat.RETOUR_AGENT] as DossierEtat[]).includes(x.etat),
         ).length,
         dossiersTraites: a.dossiersAgent.filter((x) => x.agentValideAt).length,
         retours,
@@ -623,10 +638,14 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const ctx = await this.scoring.contexteAnalyse(dossierId);
     const [pronostic, visite, ids, produit] = await Promise.all([
       this.prisma.pronostic.findFirst({ where: { dossierId }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.visiteTerrain.findUnique({ where: { dossierId }, select: { rapportTexte: true } }),
+      this.prisma.visiteTerrain.findUnique({ where: { dossierId }, select: { rapportTexte: true, resumeExecutifJson: true } }),
       this.identifiants(dossierId),
       this.prisma.dossier.findUnique({ where: { id: dossierId }, select: { produit: { select: { famille: true } } } }),
     ]);
+    // Résumé exécutif AGR signé : seuls les paragraphes partent au LLM (ni en-tête,
+    // ni code client, ni signataire, ni phrase d'identité).
+    const resume = visite?.resumeExecutifJson ? normaliserResumeExecutif(visite.resumeExecutifJson) : null;
+    const rapportAgentBrut = resume?.signature ? texteResumePourIa(resume) : (visite?.rapportTexte ?? '');
     const listeNoire = LISTE_NOIRE.filter(([k]) => ctx.eligibilite?.[k] === true).map(([, l]) => l);
     const regles = controlesDeterministes({
       facts: ctx.facts,
@@ -639,7 +658,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const entree = {
       dossier: redactPii(vueIa(ctx.facts)),
       anciennete: { activiteDepuis: ctx.activiteDepuis, lieuDepuis: ctx.lieuDepuis },
-      rapportAgent: masquerIdentite(visite?.rapportTexte ?? '', ids).slice(0, 4000),
+      rapportAgent: masquerIdentite(rapportAgentBrut, ids).slice(0, 4000),
       anomaliesRegles: regles.map((r) => ({ gravite: r.gravite, rubrique: r.rubrique, constat: r.constat })),
       ...(pourAnalyse
         ? {

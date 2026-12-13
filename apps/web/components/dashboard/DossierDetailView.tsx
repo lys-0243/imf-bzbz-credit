@@ -9,7 +9,9 @@ import {
   formatDureeLabel,
   formatMontantSouhaite,
   getApplicableChecklistItems,
-  etatPieceChecklist,
+  etatLigneChecklist,
+  libelleLigneChecklist,
+  type SourcesChecklist,
   montantSouhaiteFromPayload,
   TYPE_PIECE_LABELS,
   usesAnalyseAgrPack,
@@ -20,10 +22,15 @@ import {
   type ProduitCreditDto,
   dureePretPrecedentLabel,
   pretPrecedentDuPayload,
+  estProduitPilote,
+  libelleTelephone,
+  type BankingReleve,
 } from '@imf/shared';
+import { ResumeExecutifLecture, type ResumeExecutifVue } from './ResumeExecutifEditeur';
 import { getApiUrl, getToken } from '../../lib/api';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { PiecePreview, type PreviewPiece } from '../documents/PiecePreview';
+import { ReleveCbsApercu } from '../documents/ReleveCbsApercu';
 import { Cf2Panel } from './Cf2Panel';
 import {
   FICHE_TAB_PREFIX,
@@ -77,6 +84,12 @@ export type DossierDetailData = {
   visite?: { rapportTexte?: string | null } | null;
   scoreValue?: number | null;
   checklistAnswers?: ChecklistAnswers | null;
+  /** Ce que le dossier sait déjà (acte, fiches, pré-comité) : lignes cochées seules. */
+  sourcesChecklist?: SourcesChecklist | null;
+  /** Résumé exécutif structuré (crédit AGR) ; null pour les autres produits. */
+  resumeExecutif?: ResumeExecutifVue | null;
+  /** Relevé de compte CBS enregistré au dossier (crédit AGR). */
+  releveCbs?: BankingReleve | null;
   analyseCf2?: Cf2Analyse | null;
   usesAnalyseAgrPack?: boolean;
 };
@@ -698,6 +711,8 @@ export function DossierDetailView({
   onTabRequestHandled,
   drawers = [],
   montantProposeIa,
+  onRecupererReleve,
+  releveBusy = false,
   header,
   leadingTabs,
   initialTab,
@@ -734,8 +749,12 @@ export function DossierDetailView({
    * bandeau ; `null` = pas de montant (« — ») ; `undefined` = non affiché.
    */
   montantProposeIa?: number | null;
+  /** Agent (AGR, avant envoi) : récupère ou actualise le relevé CBS. */
+  onRecupererReleve?: () => void | Promise<void>;
+  releveBusy?: boolean;
 }) {
   const [tab, setTab] = useState('historique');
+  const [releveOuvert, setReleveOuvert] = useState(false);
   /** Volet flottant ouvert : 'actions', 'historique' ou la clé d’un `drawers`. */
   const [openDrawer, setOpenDrawer] = useState<string | null>(null);
   /** Menu du bouton flottant unique (Historique, Actions à faire, volets du dossier). */
@@ -881,11 +900,13 @@ export function DossierDetailView({
   }, []);
 
   const attributionDate = useMemo(() => {
-    const affecte = transitions.find((t) => t.toEtat === 'AFFECTE');
+    const affecte = transitions.find((t) => t.toEtat === 'ENGAGEMENT') ??
+      transitions.find((t) => t.toEtat === 'AFFECTE');
     if (affecte?.createdAt) return affecte.createdAt;
     return data.agentValideAt || null;
   }, [transitions, data.agentValideAt]);
 
+  const produitCode = data.produit?.code ?? data.type ?? null;
   const docRows = useMemo(() => {
     const uploadItems = getApplicableChecklistItems(
       famille,
@@ -899,13 +920,15 @@ export function DossierDetailView({
       const piece = byKind.get(kind);
       return {
         id: item.id,
+        item,
         kind,
-        label: item.label,
+        label: libelleLigneChecklist(item, produitCode),
         piece,
         received: Boolean(piece),
       };
     });
-  }, [famille, p, pieces]);
+  }, [famille, p, pieces, produitCode]);
+  const kindsRecus = useMemo(() => new Set(pieces.map((piece) => piece.kind)), [pieces]);
 
   const { montantSouhaite, devise } = montantSouhaiteFromPayload(p);
   const montantLabel = formatMontantSouhaite(montantSouhaite, devise);
@@ -984,7 +1007,9 @@ export function DossierDetailView({
                   }))
             }
           />
-          {data.visite?.rapportTexte ? (
+          {data.resumeExecutif ? (
+            <ResumeExecutifLecture dossierId={data.id} reference={data.reference} vue={data.resumeExecutif} />
+          ) : data.visite?.rapportTexte ? (
             <FieldsTable
               title="Résumé exécutif agent"
               rows={[
@@ -1020,25 +1045,46 @@ export function DossierDetailView({
               {docRows.map((row) => {
                 const avis = (docAvis[row.id] || '').trim();
                 const itemVal = answers?.values?.[row.id];
-                // AC automatique : pièce reçue ou dispensée (les pièces ne sont pas obligatoires).
-                const etat = etatPieceChecklist(row.received, { note: avis });
-                const acChecked = etat !== 'NON_FOURNIE';
+                // AC automatique : pièce reçue ou dispensée, ou ligne déduite du dossier
+                // (acte signé, fiches remplies…) — voir etatLigneChecklist.
+                const ligne = etatLigneChecklist(
+                  row.item,
+                  kindsRecus,
+                  data.sourcesChecklist ?? null,
+                  { note: avis },
+                  answers?.flags?.hasGarant !== false,
+                  produitCode,
+                );
+                const etat = ligne.etat;
+                const fait = etat === 'FAIT' || etat === 'RECUE';
+                const acChecked = fait || etat === 'DISPENSEE';
                 const acDisabled = true;
                 const scChecked = Boolean(itemVal?.sc);
                 const boChecked = Boolean(itemVal?.bo);
                 const ext = inferDocExt(row.piece?.blobPath);
-                const statusLabel =
-                  etat === 'RECUE' ? 'Reçu' : etat === 'DISPENSEE' ? 'Dispensé' : 'Non fourni';
-                const statusClass = row.received
+                // AGR : le relevé de compte vient du core banking (instantané au dossier).
+                const ligneReleve = row.id === 'releve_compte_3mois' && estProduitPilote(produitCode);
+                const releve = ligneReleve ? (data.releveCbs ?? null) : null;
+                const statusLabel = ligne.libelle;
+                const statusClass = fait
                   ? styles.checklistStatusOk
-                  : avis
+                  : etat === 'DISPENSEE'
                     ? styles.checklistStatusAvis
                     : styles.checklistStatusMiss;
                 return (
                   <li key={row.id} className={styles.checklistRow}>
                     <DocTypeIcon ext={ext} />
                     <div className={styles.checklistDocMain}>
-                      {row.piece ? (
+                      {releve ? (
+                        <button
+                          type="button"
+                          className={`${styles.checklistDocName} ${styles.checklistDocNameBtn}`}
+                          title="Voir le relevé"
+                          onClick={() => setReleveOuvert(true)}
+                        >
+                          {row.label}
+                        </button>
+                      ) : row.piece ? (
                         <button
                           type="button"
                           className={`${styles.checklistDocName} ${styles.checklistDocNameBtn}`}
@@ -1069,7 +1115,19 @@ export function DossierDetailView({
                       {statusLabel}
                     </span>
                     <div className={styles.checklistActions}>
-                      {canManageDocs ? (
+                      {ligneReleve && onRecupererReleve ? (
+                        <button
+                          type="button"
+                          className={styles.checklistIconBtn}
+                          disabled={releveBusy}
+                          title={releve ? 'Actualiser le relevé CBS' : 'Récupérer le relevé CBS'}
+                          aria-label={releve ? 'Actualiser le relevé CBS' : 'Récupérer le relevé CBS'}
+                          onClick={() => void onRecupererReleve()}
+                        >
+                          <ChecklistActionIcon name={releve ? 'replace' : 'upload'} />
+                        </button>
+                      ) : null}
+                      {canManageDocs && !ligne.automatique ? (
                         <button
                           type="button"
                           className={styles.checklistIconBtn}
@@ -1086,11 +1144,13 @@ export function DossierDetailView({
                       <button
                         type="button"
                         className={styles.checklistIconBtn}
-                        disabled={!row.piece}
-                        title="Voir"
-                        aria-label="Voir"
+                        disabled={!row.piece && !releve}
+                        title={releve ? 'Voir le relevé' : 'Voir'}
+                        aria-label={releve ? 'Voir le relevé' : 'Voir'}
                         onClick={() =>
-                          row.piece &&
+                          releve
+                            ? setReleveOuvert(true)
+                            : row.piece &&
                           setApercu({
                             id: row.piece.id,
                             label: row.label,
@@ -1112,7 +1172,7 @@ export function DossierDetailView({
                       >
                         <ChecklistActionIcon name="download" />
                       </button>
-                      {canManageDocs && !row.received ? (
+                      {canManageDocs && !row.received && !ligne.automatique ? (
                         <button
                           type="button"
                           className={`${styles.checklistIconBtn} ${styles.checklistIconBtnAvis}`}
@@ -1140,7 +1200,7 @@ export function DossierDetailView({
                         className={`${styles.checklistRole} ${
                           acChecked ? styles.checklistRoleOn : ''
                         } ${acDisabled ? styles.checklistRoleDisabled : ''}`}
-                        title="Agent Crédit — automatique : pièce reçue ou dispensée"
+                        title="Agent Crédit — automatique : pièce reçue ou dispensée, ou élément du dossier fait"
                       >
                         <input
                           type="checkbox"
@@ -1224,7 +1284,7 @@ export function DossierDetailView({
             },
             { label: 'N° de pièce', value: displayVal(p.numeroPiece) },
             { label: 'Genre', value: displayVal(p.sexe) },
-            { label: 'Téléphone', value: displayVal(p.telephone) },
+            { label: 'Téléphone', value: libelleTelephone(p) },
             { label: 'E-mail', value: displayVal(p.email) },
             {
               label: 'État civil',
@@ -1675,6 +1735,9 @@ export function DossierDetailView({
       ) : null}
 
       {apercu ? <PiecePreview piece={apercu} onClose={() => setApercu(null)} /> : null}
+      {releveOuvert && data.releveCbs ? (
+        <ReleveCbsApercu releve={data.releveCbs} reference={data.reference} onClose={() => setReleveOuvert(false)} />
+      ) : null}
     </div>
     </FichesProvider>
   );

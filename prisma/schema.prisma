@@ -104,6 +104,7 @@ enum DocumentEditable {
 enum DossierEtat {
   ENREGISTRE
   EN_ATTENTE_ATTRIBUTION_AGENT
+  ENGAGEMENT
   AFFECTE
   DESCENTE
   RAPPORT_AGENT
@@ -134,6 +135,8 @@ model User {
   dossiersCrees      Dossier[]         @relation("CreatedByDossiers")
   dossiersAnalyste   Dossier[]         @relation("AnalysteDossiers")
   dossiersConformite Dossier[]         @relation("ConformiteDossiers")
+  actesEngagement    ActeEngagement[]  @relation("ActesAgent")
+  actesRetires       ActeEngagement[]  @relation("ActesRetires")
   decisions          DecisionHumaine[]
 }
 
@@ -195,41 +198,42 @@ model ProduitCredit {
 }
 
 model Dossier {
-  id            String              @id @default(cuid())
-  reference     String              @unique
-  produitId     String
-  produit       ProduitCredit       @relation(fields: [produitId], references: [id])
-  etat          DossierEtat         @default(ENREGISTRE)
-  payload       Json
-  clientId      String
-  client        Client              @relation(fields: [clientId], references: [id])
-  createdById   String?
-  createdBy     User?               @relation("CreatedByDossiers", fields: [createdById], references: [id])
-  agentId       String?
-  agent         User?               @relation("AgentDossiers", fields: [agentId], references: [id])
-  agentValideAt DateTime?
+  id              String              @id @default(cuid())
+  reference       String              @unique
+  produitId       String
+  produit         ProduitCredit       @relation(fields: [produitId], references: [id])
+  etat            DossierEtat         @default(ENREGISTRE)
+  payload         Json
+  clientId        String
+  client          Client              @relation(fields: [clientId], references: [id])
+  createdById     String?
+  createdBy       User?               @relation("CreatedByDossiers", fields: [createdById], references: [id])
+  agentId         String?
+  agent           User?               @relation("AgentDossiers", fields: [agentId], references: [id])
+  agentValideAt   DateTime?
   /// Analyste titulaire (prise en charge) — conservé en cas de retour.
-  analysteId    String?
-  analyste      User?               @relation("AnalysteDossiers", fields: [analysteId], references: [id])
+  analysteId      String?
+  analyste        User?               @relation("AnalysteDossiers", fields: [analysteId], references: [id])
   /// Agent de conformité titulaire.
-  conformiteId  String?
-  conformite    User?               @relation("ConformiteDossiers", fields: [conformiteId], references: [id])
+  conformiteId    String?
+  conformite      User?               @relation("ConformiteDossiers", fields: [conformiteId], references: [id])
   /// Entrée dans l'état courant (délais par étape).
-  etatDepuis    DateTime            @default(now())
-  scoreValue    Int?
-  scoreReasons  Json?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  transitions   Transition[]
-  pieces        Piece[]
-  auditLogs     AuditLog[]
-  visite        VisiteTerrain?
-  pronostics    Pronostic[]
-  decisions     DecisionHumaine[]
-  formulaires   DossierFormulaire[]
-  documents     DocumentEdite[]
-  avisIa        AvisIa[]
-  cbsEnvois     CbsEnvoi[]
+  etatDepuis      DateTime            @default(now())
+  scoreValue      Int?
+  scoreReasons    Json?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  transitions     Transition[]
+  pieces          Piece[]
+  auditLogs       AuditLog[]
+  visite          VisiteTerrain?
+  pronostics      Pronostic[]
+  decisions       DecisionHumaine[]
+  formulaires     DossierFormulaire[]
+  documents       DocumentEdite[]
+  avisIa          AvisIa[]
+  cbsEnvois       CbsEnvoi[]
+  actesEngagement ActeEngagement[]
 
   @@index([reference])
   @@index([etat])
@@ -238,6 +242,33 @@ model Dossier {
   @@index([createdById])
   @@index([analysteId])
   @@index([conformiteId])
+}
+
+/// Acte d'engagement signé par l'agent avant tout travail sur un dossier attribué.
+/// Un acte par agent successif ; conservé (avec date et motif de retrait) si le RC retire le dossier.
+model ActeEngagement {
+  id            String    @id @default(cuid())
+  dossierId     String
+  dossier       Dossier   @relation(fields: [dossierId], references: [id])
+  agentId       String
+  agent         User      @relation("ActesAgent", fields: [agentId], references: [id])
+  /// Texte figé tel que signé.
+  contenuHtml   String
+  /// Empreinte du texte paramétré utilisé.
+  versionTexte  String
+  /// Nom complet tapé par l'agent comme signature (null pour les actes signés par mot de passe).
+  nomSignataire String?
+  signeAt       DateTime
+  ip            String?
+  userAgent     String?
+  retireAt      DateTime?
+  retireParId   String?
+  retirePar     User?     @relation("ActesRetires", fields: [retireParId], references: [id])
+  motifRetrait  String?
+  createdAt     DateTime  @default(now())
+
+  @@index([dossierId])
+  @@index([agentId])
 }
 
 model VisiteTerrain {
@@ -250,6 +281,10 @@ model VisiteTerrain {
   checklistJson  Json?
   analyseCf2Json Json?
   rapportTexte   String?
+  /// Résumé exécutif structuré (crédit AGR) : paragraphes, champs manuels, signature.
+  resumeExecutifJson Json?
+  /// Relevé de compte CBS (instantané récupéré par l’agent, AGR)
+  releveCbsJson      Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

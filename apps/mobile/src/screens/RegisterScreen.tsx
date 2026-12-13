@@ -20,6 +20,7 @@ import {
   champDureeProduit,
   dureeUniteLabel,
   TYPE_PIECE_LABELS,
+  normaliserTelephoneRdc,
   type BankingLookupResult,
   type ProduitCreditDto,
 } from '@imf/shared';
@@ -224,6 +225,9 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
   const [kycKeys, setKycKeys] = useState<IdentKey[]>([]);
   /** La réception a choisi de corriger la fiche core banking. */
   const [editIdentite, setEditIdentite] = useState(false);
+  /** La réception a confirmé le numéro avec le client (obligatoire ; décochée à chaque modification). */
+  const [telConfirme, setTelConfirme] = useState(false);
+  useEffect(() => setTelConfirme(false), [lookup]);
   const [result, setResult] = useState<{
     variant: 'success' | 'error';
     title: string;
@@ -302,9 +306,15 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
       if (!filled(form.dateNaissance)) missing.push('Date de naissance');
       if (!filled(form.numeroPiece)) missing.push("N° de pièce d'identité");
       if (!idDoc) missing.push("Scan de la pièce d'identité");
-      if (!filled(form.telephone)) missing.push('Téléphone');
+      if (!filled(form.telephone)) missing.push('Téléphone du client');
       if (!filled(form.adresseDomicile)) missing.push('Adresse du domicile');
-      return missingMessage(missing);
+      const manque = missingMessage(missing);
+      if (manque) return manque;
+      if (!normaliserTelephoneRdc(form.telephone)) {
+        return 'Numéro de téléphone invalide : +243 suivi de 9 chiffres (ex. 0812345678)';
+      }
+      if (!telConfirme) return 'Confirmez le numéro de téléphone avec le client (case à cocher)';
+      return null;
     }
     const missing: string[] = [];
     if (!(form.montantSollicite > 0)) missing.push('Montant sollicité');
@@ -420,7 +430,8 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
   }
 
   const kycMode = Boolean(lookup?.found && lookup.kyc) && !editIdentite;
-  const aCompleter = IDENT_KEYS.filter((k) => !kycKeys.includes(k));
+  // Le téléphone a son propre bloc (toujours modifiable, à confirmer).
+  const aCompleter = IDENT_KEYS.filter((k) => !kycKeys.includes(k) && k !== 'telephone');
 
   function identValue(k: IdentKey): string {
     switch (k) {
@@ -524,6 +535,39 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
     }
   }
 
+  /** Téléphone : toujours modifiable (même repris du core banking), confirmation obligatoire. */
+  function renderTelephone() {
+    const cbs = lookup?.kyc?.telephone?.trim() || '';
+    const modifie = Boolean(cbs) && normaliserTelephoneRdc(cbs) !== normaliserTelephoneRdc(form.telephone);
+    return (
+      <View>
+        <Field
+          label="Téléphone du client"
+          required
+          value={form.telephone}
+          placeholder="ex. 0812345678"
+          keyboardType="phone-pad"
+          onChangeText={(v) => {
+            setForm((f) => ({ ...f, telephone: v }));
+            setTelConfirme(false);
+          }}
+        />
+        {modifie ? <Text style={styles.fieldHint}>Numéro différent de celui du core banking ({cbs}).</Text> : null}
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: telConfirme }}
+          style={({ pressed }) => [styles.caseLigne, pressed && appui.bouton]}
+          onPress={() => setTelConfirme((v) => !v)}
+        >
+          <View style={[styles.caseBoite, telConfirme && styles.caseBoiteOn]}>
+            {telConfirme ? <Text style={styles.caseCoche}>✓</Text> : null}
+          </View>
+          <Text style={styles.caseTexte}>Numéro confirmé avec le client</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   function renderScan() {
     return (
       <View style={styles.docBlock}>
@@ -586,7 +630,8 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
         typePiece: form.typePiece,
         numeroPiece: form.numeroPiece.trim(),
         sexe: form.sexe,
-        telephone: form.telephone.trim(),
+        telephone: normaliserTelephoneRdc(form.telephone) ?? form.telephone.trim(),
+        telephoneConfirme: telConfirme,
         email: form.email?.trim() || '',
         etatCivil: form.etatCivil,
         adresseDomicile: form.adresseDomicile.trim(),
@@ -839,7 +884,7 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
                 changé.
               </Text>
               <View style={styles.kycList}>
-                {IDENT_KEYS.filter((k) => kycKeys.includes(k)).map((k) => (
+                {IDENT_KEYS.filter((k) => kycKeys.includes(k) && k !== 'telephone').map((k) => (
                   <View key={k} style={styles.kycRow}>
                     <Text style={styles.kycLabel}>{IDENT_LABELS[k]}</Text>
                     <Text style={styles.kycValue}>{identValue(k)}</Text>
@@ -861,6 +906,7 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
                   {aCompleter.map((k) => renderIdentField(k))}
                 </>
               ) : null}
+              {renderTelephone()}
               {renderScan()}
             </Section>
           ) : (
@@ -892,7 +938,8 @@ export function RegisterScreen({ produit, onCreated, onCancel }: Props) {
                   ) : null}
                 </>
               ) : null}
-              {IDENT_KEYS.map((k) => renderIdentField(k))}
+              {IDENT_KEYS.filter((k) => k !== 'telephone').map((k) => renderIdentField(k))}
+              {renderTelephone()}
               {renderScan()}
             </Section>
           )
@@ -1234,6 +1281,29 @@ const styles = StyleSheet.create({
     backgroundColor: c.surfaceSunken,
     marginBottom: 14,
   },
+  caseLigne: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  caseBoite: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: c.borderControl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surface,
+  },
+  caseBoiteOn: {
+    backgroundColor: colors.primary.blue,
+    borderColor: colors.primary.blue,
+  },
+  caseCoche: { color: c.surface, fontFamily: fonts.bold, fontSize: 14, lineHeight: 16 },
+  caseTexte: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.neutral.text, flexShrink: 1 },
   kycEditText: {
     fontFamily: fonts.semiBold,
     fontSize: 14,

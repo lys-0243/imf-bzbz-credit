@@ -26,6 +26,8 @@ export type ChecklistItemDef = {
   /** Piece.kind when input is upload */
   kind?: string;
   required?: boolean;
+  /** Pièce sans laquelle l'agent ne peut pas envoyer le dossier. */
+  bloquant?: boolean;
   when?: ChecklistWhen;
 };
 
@@ -201,6 +203,7 @@ export const AGENT_CHECKLIST_CATALOG: ChecklistItemDef[] = [
     input: 'upload',
     kind: 'lettre_demande_pret',
     required: true,
+    bloquant: true,
   },
   {
     id: 'formulaire_demande_credit',
@@ -648,8 +651,11 @@ export function validateAgentChecklist(
   answers: ChecklistAnswers,
   uploadedKinds: Set<string>,
   rapportTexte?: string | null,
+  options: { produitCode?: string | null; resume?: EtatResumeExecutif | null; releve?: boolean } = {},
 ): ChecklistValidationIssue[] {
   const flags = answers.flags ?? {};
+  // Pièces bloquantes et résumé signé : produit pilote (AGR) seulement.
+  const pilote = estProduitPilote(options.produitCode);
   const items = getApplicableChecklistItems(famille, payload, flags, 'AGENT');
   const issues: ChecklistValidationIssue[] = [];
 
@@ -658,8 +664,19 @@ export function validateAgentChecklist(
     const val = answers.values?.[item.id];
 
     // Les pièces ne sont pas obligatoires : leur état (reçue / dispensée / non fournie)
-    // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score.
-    if (item.input === 'upload') continue;
+    // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score,
+    // sauf celles marquées `bloquant` (lettre de demande).
+    if (item.input === 'upload') {
+      // AGR : le relevé de compte vient du core banking (instantané au dossier).
+      if (pilote && item.id === 'releve_compte_3mois') {
+        if (!options.releve) issues.push({ itemId: item.id, label: item.label, reason: 'Relevé CBS non récupéré' });
+        continue;
+      }
+      if (item.bloquant && pilote && !uploadedKinds.has(item.kind ?? item.id)) {
+        issues.push({ itemId: item.id, label: item.label, reason: 'Pièce manquante' });
+      }
+      continue;
+    }
     if (item.input === 'boolean') {
       if (val?.booleanValue === undefined || val?.booleanValue === null) {
         issues.push({
@@ -677,6 +694,12 @@ export function validateAgentChecklist(
         });
       }
     } else if (item.input === 'text') {
+      if (item.id === 'resume_executif' && pilote) {
+        if (options.resume !== 'SIGNE') {
+          issues.push({ itemId: item.id, label: item.label, reason: 'Résumé exécutif non signé' });
+        }
+        continue;
+      }
       const text =
         item.id === 'resume_executif'
           ? (rapportTexte ?? val?.text ?? '').trim()
@@ -713,3 +736,132 @@ export const CHECKLIST_CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   CLIENT: 'Documents client',
   GARANT: 'Éléments du garant / caution',
 };
+
+/** Ce que l'application sait déjà du dossier, pour cocher seules certaines lignes. */
+export type SourcesChecklist = {
+  /** Signature (ISO) de l'acte d'engagement de l'agent actuel, non retiré. */
+  acteSigneAt: string | null;
+  /** Fiches enregistrées : 'CF1' (enrichissement agent complet), 'CF2', et codes de formulaires. */
+  fichesRemplies: string[];
+  preComiteComplet: boolean;
+  /** Résumé exécutif structuré (AGR) ; null s'il n'existe pas encore. */
+  resume?: { etat: EtatResumeExecutif; signeAt: string | null } | null;
+  /** Relevé de compte CBS enregistré au dossier (AGR) ; null s'il n'a pas été récupéré. */
+  releve?: { extraitLe: string } | null;
+};
+
+/** Produit pilote du circuit : seules ses lignes sont automatiques. */
+export const PRODUIT_PILOTE = 'AGR';
+export function estProduitPilote(code: string | null | undefined): boolean {
+  return code === PRODUIT_PILOTE;
+}
+
+export type EtatResumeExecutif = 'A_REDIGER' | 'BROUILLON' | 'SIGNE' | 'A_RESIGNER';
+
+/** Libellé affiché d'une ligne (le résumé exécutif AGR n'est plus un PDF / scan). */
+export function libelleLigneChecklist(item: ChecklistItemDef, produitCode: string | null): string {
+  if (item.id === 'resume_executif_pdf' && estProduitPilote(produitCode)) return 'Résumé exécutif du crédit';
+  return item.label;
+}
+
+export type EtatLigneChecklist = {
+  etat: EtatPieceChecklist | 'FAIT' | 'A_FAIRE';
+  libelle: string;
+  /** Ligne cochée d'après les données du dossier : pas de téléversement ni de dispense. */
+  automatique: boolean;
+};
+
+export const LIGNES_CHECKLIST_AUTOMATIQUES: readonly string[] = [
+  'piece_identite',
+  'formulaire_demande_credit',
+  'acte_engagement_agent',
+  'fiche_analyse',
+  'fiche_visite_pre_comite',
+  'plan_de_route',
+  'resume_executif_pdf',
+  'releve_compte_3mois',
+];
+
+/** Fiches d'analyse attendues de l'agent (CF1 à CF6.1) : code → libellé court. */
+const FICHES_ANALYSE: { code: string; libelle: string; garant?: boolean }[] = [
+  { code: 'CF1', libelle: 'CF1' },
+  { code: 'CF2', libelle: 'CF2' },
+  { code: 'CF3', libelle: 'CF3' },
+  { code: 'CF4', libelle: 'CF4', garant: true },
+  { code: 'CF5_1_DEMANDEUR', libelle: 'CF5.1' },
+  { code: 'CF5_1_GARANT', libelle: 'CF5.2', garant: true },
+  { code: 'CF6_1', libelle: 'CF6.1' },
+];
+
+/** Libellés courts des fiches d'analyse encore manquantes. */
+export function fichesAnalyseManquantes(remplies: string[], hasGarant: boolean): string[] {
+  const faites = new Set(remplies);
+  return FICHES_ANALYSE.filter((f) => (hasGarant || !f.garant) && !faites.has(f.code)).map((f) => f.libelle);
+}
+
+/** État affiché d'une ligne de la checklist : pièce téléversée, ou déduit des données du dossier. */
+export function etatLigneChecklist(
+  item: ChecklistItemDef,
+  kindsRecus: Set<string>,
+  sources: SourcesChecklist | null,
+  value: ChecklistItemValue | null | undefined,
+  hasGarant: boolean,
+  produitCode: string | null,
+): EtatLigneChecklist {
+  const pilote = estProduitPilote(produitCode);
+  const auto = (fait: boolean, oui: string, non: string): EtatLigneChecklist => ({
+    etat: fait ? 'FAIT' : 'A_FAIRE',
+    libelle: fait ? oui : non,
+    automatique: true,
+  });
+  switch (pilote ? item.id : '') {
+    case 'resume_executif_pdf': {
+      const r = sources?.resume ?? null;
+      const date = r?.signeAt ? new Date(r.signeAt).toLocaleDateString('fr-FR') : '';
+      if (r?.etat === 'SIGNE') return auto(true, `Signé le ${date}`, '');
+      return auto(false, '', r?.etat === 'BROUILLON' ? 'Brouillon' : r?.etat === 'A_RESIGNER' ? 'À re-signer' : 'À rédiger');
+    }
+    case 'releve_compte_3mois': {
+      const r = sources?.releve ?? null;
+      // Ancien dossier : relevé scanné avant le relevé CBS.
+      if (!r && kindsRecus.has('releve_compte_3mois')) return auto(true, 'Pièce téléversée', '');
+      return auto(Boolean(r), r ? `Relevé CBS du ${new Date(r.extraitLe).toLocaleDateString('fr-FR')}` : '', 'À récupérer');
+    }
+    case 'formulaire_demande_credit':
+      return auto(true, 'Rempli à la réception', '');
+    case 'acte_engagement_agent': {
+      const signe = sources?.acteSigneAt ?? null;
+      return auto(Boolean(signe), signe ? `Signé le ${new Date(signe).toLocaleDateString('fr-FR')}` : '', 'Non signé');
+    }
+    case 'fiche_analyse': {
+      if (!sources) return auto(false, '', 'À remplir');
+      const manquantes = fichesAnalyseManquantes(sources.fichesRemplies, hasGarant);
+      return auto(manquantes.length === 0, 'Fiches remplies', `Il manque : ${manquantes.join(', ')}`);
+    }
+    case 'fiche_visite_pre_comite':
+      return auto(Boolean(sources?.preComiteComplet), 'Remplie', 'À remplir');
+    case 'plan_de_route':
+      return auto(
+        kindsRecus.has('plan_de_route') && kindsRecus.has('plan_de_route_domicile'),
+        'Fourni',
+        'À fournir',
+      );
+  }
+  const etat = etatPieceChecklist(kindsRecus.has(item.kind ?? item.id), value);
+  return {
+    etat,
+    libelle: etat === 'RECUE' ? 'Reçu' : etat === 'DISPENSEE' ? 'Dispensé' : 'Non fourni',
+    // La pièce d'identité vient de la réception : rien à téléverser une fois reçue ;
+    // sinon (dossiers anciens) l'agent peut encore l'ajouter.
+    automatique: pilote && item.id === 'piece_identite' && etat === 'RECUE',
+  };
+}
+
+/**
+ * Problèmes de checklist pris en compte par le score et le pronostic : ni le résumé
+ * exécutif (rédigé à partir du pronostic), ni les pièces bloquantes (qui bloquent
+ * l'envoi du dossier, pas la qualité de l'analyse).
+ */
+export function issuesChecklistPourScore(issues: ChecklistValidationIssue[]): ChecklistValidationIssue[] {
+  return issues.filter((i) => i.itemId !== 'resume_executif' && i.reason !== 'Pièce manquante');
+}

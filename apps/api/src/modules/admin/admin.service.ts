@@ -17,8 +17,11 @@ import {
   montantSouhaiteFromPayload,
   normalizeCf2Analyse,
   usesAnalyseAgrPack,
+  normaliserReleve,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sourcesChecklist } from '../dossiers/sources-checklist';
+import { ResumeExecutifService } from '../terrain/resume-executif.service';
 import { AuditService } from '../audit/audit.service';
 
 const USER_SELECT = {
@@ -37,6 +40,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly resumeExecutif: ResumeExecutifService,
   ) {}
 
   async overview() {
@@ -93,6 +97,7 @@ export class AdminService {
 
     const activeEtats: DossierEtat[] = [
       DossierEtat.EN_ATTENTE_ATTRIBUTION_AGENT,
+      DossierEtat.ENGAGEMENT,
       DossierEtat.AFFECTE,
       DossierEtat.DESCENTE,
       DossierEtat.RETOUR_AGENT,
@@ -194,11 +199,31 @@ export class AdminService {
         pieces: { orderBy: { createdAt: 'asc' } },
         visite: true,
         transitions: { orderBy: { createdAt: 'asc' } },
+        formulaires: { select: { code: true, data: true } },
+        actesEngagement: { select: { agentId: true, signeAt: true, retireAt: true } },
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
+    const { formulaires, actesEngagement, ...dossier } = d;
+    const resumeExecutif = await this.resumeExecutif.etat(d.id);
     return {
-      ...d,
+      ...dossier,
+      resumeExecutif,
+      releveCbs: normaliserReleve(d.visite?.releveCbsJson ?? null),
+      sourcesChecklist: {
+        ...sourcesChecklist({
+          agentId: d.agentId,
+          famille: d.produit.famille,
+          payload: d.payload,
+          analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          releveCbsJson: d.visite?.releveCbsJson ?? null,
+          formulaires,
+          actes: actesEngagement,
+        }),
+        resume: resumeExecutif
+          ? { etat: resumeExecutif.etat, signeAt: resumeExecutif.data?.signature?.signeAt ?? null }
+          : null,
+      },
       type: d.produit.code,
       etatLabel: DOSSIER_ETAT_LABELS[d.etat],
       editable: false,

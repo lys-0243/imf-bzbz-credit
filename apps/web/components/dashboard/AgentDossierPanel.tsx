@@ -8,9 +8,11 @@ import {
   type ChecklistAnswers,
   type ChecklistItemDef,
   type FamilleProduit,
+  estProduitPilote,
 } from '@imf/shared';
 import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useToast } from '../Toast';
+import { ActeEngagementSignature } from './ActeEngagementSignature';
 import { AgentEnrichmentForm } from './AgentEnrichmentForm';
 import { Cf2Panel } from './Cf2Panel';
 import { dashStyles as styles } from './DashboardShell';
@@ -24,6 +26,7 @@ import { PageError, PageLoading, PageStateBlock } from './PageState';
 import { PronosticDecisionFields, usePronosticDecision } from './PronosticDecisionForm';
 import { PronosticPanel, type PronosticView } from './PronosticPanel';
 import { PrecontroleAgent } from '../poste/DossierWorkspace';
+import { ETAT_RESUME_LIBELLES, ResumeExecutifEditeur } from './ResumeExecutifEditeur';
 import { PointsRetour } from '../poste/ParcoursChronologie';
 
 type Piece = {
@@ -72,6 +75,7 @@ export default function AgentDossierPanel({
   /** Avis IA sur lequel le résumé affiché a été généré (session courante). */
   const [resumePronosticId, setResumePronosticId] = useState<string | null>(null);
   const toast = useToast();
+  const [releveBusy, setReleveBusy] = useState(false);
   /** Avis et montant proposés par l'IA, à valider avant soumission. */
   const decision = usePronosticDecision();
 
@@ -156,8 +160,25 @@ export default function AgentDossierPanel({
       });
     }
 
+    if (canEdit && data.etat === 'DESCENTE' && estProduitPilote(data.produit?.code ?? data.type) && !data.releveCbs) {
+      actions.push({
+        id: 'releve_cbs',
+        label: 'Récupérer le relevé CBS',
+        reason: 'Relevé de compte du client : à récupérer au core banking',
+        tab: 'checklist',
+      });
+    }
     if (canEdit) {
-      if (!(rapport || '').trim()) {
+      if (data.resumeExecutif) {
+        if (data.resumeExecutif.etat !== 'SIGNE') {
+          actions.push({
+            id: 'resume_executif',
+            label: 'Rédiger et signer le résumé exécutif',
+            reason: `Résumé exécutif : ${ETAT_RESUME_LIBELLES[data.resumeExecutif.etat].toLowerCase()}`,
+            drawer: 'soumettre',
+          });
+        }
+      } else if (!(rapport || '').trim()) {
         actions.push({
           id: 'resume_executif',
           label: 'Générer et valider le résumé',
@@ -171,9 +192,15 @@ export default function AgentDossierPanel({
         answers,
         uploadedKinds,
         rapport,
+        {
+          produitCode: data.produit?.code ?? data.type ?? null,
+          resume: data.resumeExecutif?.etat ?? null,
+          releve: Boolean(data.releveCbs),
+        },
       );
       for (const issue of checklistIssues) {
-        if (issue.itemId === 'resume_executif') continue;
+        // Résumé et relevé CBS ont leur propre action en attente.
+        if (issue.itemId === 'resume_executif' || issue.itemId === 'releve_compte_3mois') continue;
         actions.push({
           id: issue.itemId,
           label: issue.label,
@@ -235,10 +262,13 @@ export default function AgentDossierPanel({
         method: 'PUT',
         body: JSON.stringify({ answers }),
       });
-      await apiFetch(`/agent/dossiers/${id}/rapport`, {
-        method: 'POST',
-        body: JSON.stringify({ rapportTexte: rapport }),
-      });
+      // AGR : le texte est écrit par la signature du résumé structuré.
+      if (!data?.resumeExecutif) {
+        await apiFetch(`/agent/dossiers/${id}/rapport`, {
+          method: 'POST',
+          body: JSON.stringify({ rapportTexte: rapport }),
+        });
+      }
       await load();
       setMsg('Brouillon enregistré.');
       toast.success('Brouillon enregistré.');
@@ -340,10 +370,12 @@ export default function AgentDossierPanel({
       method: 'PUT',
       body: JSON.stringify({ answers }),
     });
-    await apiFetch(`/agent/dossiers/${id}/rapport`, {
-      method: 'POST',
-      body: JSON.stringify({ rapportTexte: rapport }),
-    });
+    if (!data?.resumeExecutif) {
+      await apiFetch(`/agent/dossiers/${id}/rapport`, {
+        method: 'POST',
+        body: JSON.stringify({ rapportTexte: rapport }),
+      });
+    }
   }
 
   async function soumettre() {
@@ -443,6 +475,10 @@ export default function AgentDossierPanel({
     );
   }
 
+  if (data.etat === 'ENGAGEMENT') {
+    return <ActeEngagementSignature id={id} onSigne={() => void retryLoad()} />;
+  }
+
   const canEdit =
     data.editable &&
     (data.etat === 'AFFECTE' ||
@@ -492,53 +528,64 @@ export default function AgentDossierPanel({
         ) : null}
       </div>
 
-      <div className={styles.detailTableBlock}>
-        <h3 className={styles.detailTableTitle}>2. Résumé exécutif (IA)</h3>
-        <p className={styles.descenteCardHint}>
-          {decision.pronostic
-            ? 'Le résumé est rédigé à partir de l’avis ci-dessus : même décision, même montant, mêmes ratios.'
-            : 'Générez d’abord l’avis IA : le résumé s’appuie dessus.'}
-        </p>
-        {resumePronosticId &&
-        decision.pronostic &&
-        decision.pronostic.id !== resumePronosticId &&
-        rapport.trim() ? (
-          <p className={styles.msgErr}>
-            L’avis IA a été régénéré depuis ce résumé : régénérez le résumé
-            pour qu’il reste cohérent.
+      {data.resumeExecutif ? (
+        <ResumeExecutifEditeur<DossierDetail>
+          id={id}
+          vue={data.resumeExecutif}
+          nomAttendu={data.agent?.displayName ?? ''}
+          canEdit={canEdit}
+          avisDisponible={Boolean(decision.pronostic)}
+          onDossier={(d) => setData(d)}
+        />
+      ) : (
+        <div className={styles.detailTableBlock}>
+          <h3 className={styles.detailTableTitle}>2. Résumé exécutif (IA)</h3>
+          <p className={styles.descenteCardHint}>
+            {decision.pronostic
+              ? 'Le résumé est rédigé à partir de l’avis ci-dessus : même décision, même montant, mêmes ratios.'
+              : 'Générez d’abord l’avis IA : le résumé s’appuie dessus.'}
           </p>
-        ) : null}
-        <div className={styles.descenteResumeActions}>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.btnPrimary}`}
-            onClick={generateResume}
-            disabled={!canEdit || generating || busy || !decision.pronostic}
-          >
-            {generating
-              ? 'Génération en cours…'
-              : 'Générer un résumé du dossier'}
-          </button>
-          {canEdit && rapport.trim() ? (
+          {resumePronosticId &&
+          decision.pronostic &&
+          decision.pronostic.id !== resumePronosticId &&
+          rapport.trim() ? (
+            <p className={styles.msgErr}>
+              L’avis IA a été régénéré depuis ce résumé : régénérez le résumé
+              pour qu’il reste cohérent.
+            </p>
+          ) : null}
+          <div className={styles.descenteResumeActions}>
             <button
               type="button"
-              className={`${styles.btn} ${styles.btnSecondary}`}
-              onClick={saveDraft}
-              disabled={busy || generating}
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={generateResume}
+              disabled={!canEdit || generating || busy || !decision.pronostic}
             >
-              Valider / enregistrer le résumé
+              {generating
+                ? 'Génération en cours…'
+                : 'Générer un résumé du dossier'}
             </button>
-          ) : null}
+            {canEdit && rapport.trim() ? (
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={saveDraft}
+                disabled={busy || generating}
+              >
+                Valider / enregistrer le résumé
+              </button>
+            ) : null}
+          </div>
+          <textarea
+            className={styles.opsInlineTextarea}
+            value={rapport}
+            disabled={!canEdit || generating}
+            rows={12}
+            placeholder="Cliquez sur « Générer un résumé du dossier » pour lancer l’Agent IA."
+            onChange={(e) => setRapport(e.target.value)}
+          />
         </div>
-        <textarea
-          className={styles.opsInlineTextarea}
-          value={rapport}
-          disabled={!canEdit || generating}
-          rows={12}
-          placeholder="Cliquez sur « Générer un résumé du dossier » pour lancer l’Agent IA."
-          onChange={(e) => setRapport(e.target.value)}
-        />
-      </div>
+      )}
 
       <div className={styles.descenteFooterActions}>
         <button
@@ -561,6 +608,18 @@ export default function AgentDossierPanel({
     </div>
   );
 
+  async function recupererReleve() {
+    setReleveBusy(true);
+    try {
+      setData(await apiFetch<DossierDetail>(`/agent/dossiers/${id}/releve-cbs`, { method: 'POST' }));
+      toast.success('Relevé de compte récupéré au core banking.');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Relevé indisponible');
+    } finally {
+      setReleveBusy(false);
+    }
+  }
+
   const dernierRetour = [...(data.transitions ?? [])]
     .reverse()
     .find((t) => t.toEtat === 'RETOUR_AGENT') as (DetailTransition & { details?: unknown }) | undefined;
@@ -570,6 +629,12 @@ export default function AgentDossierPanel({
       data={data}
       backHref="/agent"
       montantProposeIa={decision.pronostic ? decision.pronostic.avis.montantSuggere : null}
+      onRecupererReleve={
+        canEdit && data.etat === 'DESCENTE' && estProduitPilote(data.produit?.code ?? data.type)
+          ? recupererReleve
+          : undefined
+      }
+      releveBusy={releveBusy}
       extraTabs={
         famille === 'ACTIVITE' ? undefined : [{ key: 'completer', label: 'Compléter' }]
       }

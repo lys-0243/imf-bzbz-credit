@@ -45,7 +45,9 @@ export function ParcoursChronologie({ d }: { d: DossierPoste }) {
             <span className={s.hint}>{dateHeure(t.createdAt)}</span>
             <div>
               <div className={s.chips}>
-                {t.nature === 'retour' ? (
+                {t.nature === 'retour' && t.toEtat === 'EN_ATTENTE_ATTRIBUTION_AGENT' ? (
+                  <span className={`${s.chip} ${s.chipRed}`}>⇄ Retrait à l’agent</span>
+                ) : t.nature === 'retour' ? (
                   <span className={`${s.chip} ${s.chipRed}`}>↺ Retour</span>
                 ) : t.nature === 'rejet' ? (
                   <span className={`${s.chip} ${s.chipRed}`}>✕ Rejet</span>
