@@ -21,6 +21,8 @@ import {
   normalizeCf2Analyse,
   parseAgentEnrichment,
   estProduitPilote,
+  controleRendezVous,
+  rendezVousRequis,
   usesAnalyseAgrPack,
   validateAgentChecklist,
   validateAgentEnrichmentComplete,
@@ -121,6 +123,7 @@ export class TerrainService {
         client: d.etat === DossierEtat.ENGAGEMENT ? { fullName: d.client.fullName } : d.client,
         agentValideAt: d.agentValideAt,
         visiteStartedAt: d.visite?.startedAt ?? null,
+        rendezVousVisiteAt: d.rendezVousVisiteAt,
         updatedAt: d.updatedAt,
         createdAt: d.createdAt,
         bucket: this.agentBucket(d.etat, d.agentValideAt),
@@ -220,13 +223,16 @@ export class TerrainService {
   ): Promise<void> {
     const d = await this.prisma.dossier.findUnique({
       where: { id },
-      include: { visite: true },
+      include: { visite: true, produit: { select: { code: true } } },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     this.assertAgentOwns(d, user);
     this.assertAgentPeutTravailler(d);
     if (d.agentValideAt) {
       throw new ForbiddenException('Dossier déjà soumis');
+    }
+    if (rendezVousRequis({ produitCode: d.produit.code, etat: d.etat, rendezVousVisiteAt: d.rendezVousVisiteAt })) {
+      throw new ConflictException('Appelez le client et fixez d’abord la date de visite');
     }
     if (
       d.etat !== DossierEtat.AFFECTE &&
@@ -563,6 +569,39 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
     await this.assertResumeModifiable(user, id);
     const agent = await this.prisma.user.findUnique({ where: { id: user.id }, select: { displayName: true } });
     await this.resumeExecutif.signer(id, agent?.displayName ?? '', nomSignataire);
+    return this.getOne(user, id);
+  }
+
+  /**
+   * Crédit AGR : date de visite convenue par téléphone avec le client, puis ouverture
+   * du terrain (AFFECTE → DESCENTE).
+   */
+  async fixerRendezVous(user: AuthUser, id: string, visiteAt: string) {
+    const d = await this.prisma.dossier.findUnique({
+      where: { id },
+      include: { produit: { select: { code: true } } },
+    });
+    if (!d) throw new NotFoundException('Dossier introuvable');
+    this.assertAgentOwns(d, user);
+    this.assertAgentPeutTravailler(d);
+    if (!estProduitPilote(d.produit.code)) {
+      throw new BadRequestException('Le rendez-vous de visite concerne le crédit AGR');
+    }
+    if (d.etat !== DossierEtat.AFFECTE) {
+      throw new ConflictException('La visite est déjà fixée : le terrain est ouvert');
+    }
+    const erreur = controleRendezVous(visiteAt);
+    if (erreur) throw new BadRequestException(erreur);
+    const date = new Date(visiteAt);
+    await this.prisma.dossier.update({ where: { id }, data: { rendezVousVisiteAt: date } });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'RENDEZ_VOUS_VISITE',
+      entityType: 'DOSSIER',
+      entityId: id,
+      payload: { visiteAt: date.toISOString() },
+    });
+    await this.ensureAgentTerrain(user, id);
     return this.getOne(user, id);
   }
 

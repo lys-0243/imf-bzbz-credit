@@ -210,6 +210,8 @@ model Dossier {
   createdBy       User?               @relation("CreatedByDossiers", fields: [createdById], references: [id])
   agentId         String?
   agent           User?               @relation("AgentDossiers", fields: [agentId], references: [id])
+  /// Date de visite convenue par téléphone avec le client (crédit AGR, avant le terrain)
+  rendezVousVisiteAt DateTime?
   agentValideAt   DateTime?
   /// Analyste titulaire (prise en charge) — conservé en cas de retour.
   analysteId      String?
