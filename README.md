@@ -54,8 +54,8 @@ Comptes seed :
 
 APK de la réception, construit avec EAS (profil `preview`, API `https://api.lepasteur.store`) :
 
-- Téléchargement : [imf-credit.apk](https://expo.dev/artifacts/eas/WefjaUsII3fEmb9oErUjdPYOO2jHtnqwHFX1f8CHagA.apk)
-- Page du build : https://expo.dev/accounts/lys0243/projects/imf-credit/builds/a34f6d89-f0bf-4900-bfa1-2473b1d29f6e
+- Téléchargement : [imf-credit.apk](https://expo.dev/artifacts/eas/mWJ0rO1EVhe7vhoDic9PUyzY7KvuK78HegF21Hl8m8Y.apk)
+- Page du build : https://expo.dev/accounts/lys0243/projects/imf-credit/builds/a4f32a1b-587f-44fe-a337-74cfeb9937d5
 
 Scanner avec le téléphone pour télécharger l'APK :
 
