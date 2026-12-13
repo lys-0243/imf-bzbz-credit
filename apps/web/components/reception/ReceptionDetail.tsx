@@ -15,6 +15,7 @@ import {
   type DossierEtat,
   type FamilleProduit,
   type ProduitCreditDto,
+  libelleTelephone,
 } from '@imf/shared';
 import { ApiError, apiFetch } from '../../lib/api';
 import { dashStyles } from '../dashboard/DashboardShell';
@@ -275,7 +276,7 @@ export function ReceptionDetail({ id }: { id: string }) {
         />
         <InfoRow label="N° de pièce" value={displayVal(p.numeroPiece)} />
         <InfoRow label="Genre" value={displayVal(p.sexe)} />
-        <InfoRow label="Téléphone" value={displayVal(p.telephone)} />
+        <InfoRow label="Téléphone" value={libelleTelephone(p)} />
         <InfoRow label="E-mail" value={displayVal(p.email)} />
         <InfoRow
           label="État civil"

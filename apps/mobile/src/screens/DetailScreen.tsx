@@ -24,6 +24,7 @@ import {
   type FamilleProduit,
   type ProduitCreditDto,
   etapeDeEtat,
+  libelleTelephone,
 } from '@imf/shared';
 import { api } from '../api';
 import { HomeHeader } from '../components/HomeHeader';
@@ -364,7 +365,7 @@ export function DetailScreen({ id, onBack, bottomInset = 24 }: Props) {
       />
       <InfoRow label="N° de pièce" value={displayVal(p.numeroPiece)} />
       <InfoRow label="Genre" value={displayVal(p.sexe)} />
-      <InfoRow label="Téléphone" value={displayVal(p.telephone)} />
+      <InfoRow label="Téléphone" value={libelleTelephone(p)} />
       <InfoRow label="E-mail" value={displayVal(p.email)} />
       <InfoRow
         label="État civil"
