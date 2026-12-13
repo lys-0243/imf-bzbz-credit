@@ -10,6 +10,7 @@ import {
   normaliserResumeExecutif,
   resumeExecutifHtml,
   texteResumeExecutif,
+  texteResumePourIa,
   type DossierContexte,
   type ResumeExecutifData,
 } from '../dist/index.js';
@@ -181,5 +182,40 @@ describe('lireSectionsIa', () => {
   });
   test('texte non JSON → null', () => {
     assert.equal(lireSectionsIa('Je ne peux pas répondre.'), null);
+  });
+});
+
+describe('Résumé exécutif — revue finale', () => {
+  test('la durée vient de la demande, pas de la décision du comité (le résumé signé ne bouge pas après envoi)', () => {
+    const avant = chiffres();
+    const apresComite = chiffres(
+      contexte({
+        formulaires: normalizeFormulaires({
+          CF5_1_DEMANDEUR: { biens: [bien('ST', '1000'), bien('HYPO', '5000'), bien('CDTG', '300')] },
+          CF5_1_GARANT: { biens: [bien('VEH', '2000')] },
+          DECISION_COMITE: { decision: 'APPROUVE', montantApprouve: '2500', dureeMois: '12' },
+        }),
+      }),
+    );
+    assert.equal(avant.dureeMois, 6);
+    assert.equal(apresComite.dureeMois, 6);
+  });
+
+  test('le texte transmis à l’IA de l’analyste ne contient ni identité, ni code client, ni signataire', () => {
+    const d = brouillon({
+      manuel: { codeClient: 'BBA01', soldeUsd: '233,95', soldeCdf: '' },
+      sections: {
+        ...brouillon().sections,
+        presentation: 'Guelord Nkuabileko, né(e) le 12/03/1985, résidant Av. Kasa-Vubu 12, Q. Matonge. Le client tient un fast food.',
+      },
+    });
+    const c = chiffres();
+    const signe = { ...d, signature: { nomSignataire: 'Plamedi Kitoko', signeAt: '2026-12-13T10:00:00Z', pronosticId: 'p1', chiffres: c } };
+    const t = texteResumePourIa(signe);
+    for (const interdit of ['BBA01', '12/03/1985', 'Kasa-Vubu', 'Matonge', 'Plamedi', 'Nkuabileko']) {
+      assert.ok(!t.includes(interdit), interdit);
+    }
+    assert.match(t, /Le client tient un fast food\./);
+    assert.match(t, /Garanties/);
   });
 });

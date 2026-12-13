@@ -53,6 +53,8 @@ import {
   NOM_ASSISTANT_IA,
   MOTIF_ECART_AFFECTATION_LABELS,
   type MotifEcartAffectation,
+  normaliserResumeExecutif,
+  texteResumePourIa,
 } from '@imf/shared';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { empreinte, masquerIdentite } from '../../common/stable';
@@ -636,10 +638,14 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const ctx = await this.scoring.contexteAnalyse(dossierId);
     const [pronostic, visite, ids, produit] = await Promise.all([
       this.prisma.pronostic.findFirst({ where: { dossierId }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.visiteTerrain.findUnique({ where: { dossierId }, select: { rapportTexte: true } }),
+      this.prisma.visiteTerrain.findUnique({ where: { dossierId }, select: { rapportTexte: true, resumeExecutifJson: true } }),
       this.identifiants(dossierId),
       this.prisma.dossier.findUnique({ where: { id: dossierId }, select: { produit: { select: { famille: true } } } }),
     ]);
+    // Résumé exécutif AGR signé : seuls les paragraphes partent au LLM (ni en-tête,
+    // ni code client, ni signataire, ni phrase d'identité).
+    const resume = visite?.resumeExecutifJson ? normaliserResumeExecutif(visite.resumeExecutifJson) : null;
+    const rapportAgentBrut = resume?.signature ? texteResumePourIa(resume) : (visite?.rapportTexte ?? '');
     const listeNoire = LISTE_NOIRE.filter(([k]) => ctx.eligibilite?.[k] === true).map(([, l]) => l);
     const regles = controlesDeterministes({
       facts: ctx.facts,
@@ -652,7 +658,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const entree = {
       dossier: redactPii(vueIa(ctx.facts)),
       anciennete: { activiteDepuis: ctx.activiteDepuis, lieuDepuis: ctx.lieuDepuis },
-      rapportAgent: masquerIdentite(visite?.rapportTexte ?? '', ids).slice(0, 4000),
+      rapportAgent: masquerIdentite(rapportAgentBrut, ids).slice(0, 4000),
       anomaliesRegles: regles.map((r) => ({ gravite: r.gravite, rubrique: r.rubrique, constat: r.constat })),
       ...(pourAnalyse
         ? {

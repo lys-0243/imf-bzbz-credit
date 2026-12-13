@@ -1,5 +1,5 @@
 /** Clés nominatives retirées avant tout envoi à un LLM. */
-const PII_EXACT = /^(full_?name|display_?name|nom|prenom|post_?nom|societe)$/i;
+const PII_EXACT = /^(full_?name|display_?name|nom|prenom|post_?nom|societe|conjoint|personne_?ressource|agent)$/i;
 /**
  * Noms en camelCase / snake_case : nomBusiness, nomBailleur, nom_complet,
  * conjointNom, conjointPrenom, conjointPostNom, fullName… (sensible à la

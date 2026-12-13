@@ -30,6 +30,7 @@ import {
   type PronosticAvis,
   type ResumeExecutifData,
   type SectionResume,
+  docDate,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -147,11 +148,24 @@ export class ResumeExecutifService {
 
   /** État du résumé ; null hors produit pilote (AGR) ou sans visite terrain. */
   async etat(dossierId: string): Promise<EtatResume | null> {
-    const { dossier, courant, chiffres } = await this.contexte(dossierId);
-    if (!estProduitPilote(dossier.produit.code) || !dossier.visite) return null;
-    const data = dossier.visite.resumeExecutifJson
-      ? normaliserResumeExecutif(dossier.visite.resumeExecutifJson)
-      : null;
+    // Test léger d'abord : hors AGR ou sans visite, pas de calcul de chiffres ni d'avis.
+    const leger = await this.prisma.dossier.findUnique({
+      where: { id: dossierId },
+      select: {
+        agentValideAt: true,
+        produit: { select: { code: true } },
+        visite: { select: { resumeExecutifJson: true } },
+      },
+    });
+    if (!leger || !estProduitPilote(leger.produit.code) || !leger.visite) return null;
+    const data = leger.visite.resumeExecutifJson ? normaliserResumeExecutif(leger.visite.resumeExecutifJson) : null;
+    if (leger.agentValideAt) {
+      // Dossier envoyé avant le résumé structuré : on garde l'ancien rapport (null).
+      if (!data?.signature) return null;
+      // Après l'envoi, le résumé signé est figé : l'agent ne peut plus le modifier.
+      return { data, chiffres: data.signature.chiffres, etat: 'SIGNE' };
+    }
+    const { courant, chiffres } = await this.contexte(dossierId);
     const etat = etatResumeExecutif(data, {
       chiffres,
       pronosticId: courant?.pronostic.id ?? null,
@@ -220,6 +234,9 @@ export class ResumeExecutifService {
       throw new ConflictException('L’avis IA n’est pas à jour : régénérez-le, puis le résumé, avant de signer');
     }
     const actuel = await this.lire(dossierId);
+    if (actuel.pronosticId && actuel.pronosticId !== courant.pronostic.id) {
+      throw new ConflictException('L’avis IA a été régénéré depuis la rédaction du résumé : régénérez le résumé avant de signer');
+    }
     const vides = SECTIONS_RESUME.filter((k) => !actuel.sections[k].trim());
     if (vides.length) {
       throw new BadRequestException('Toutes les sections du résumé doivent être remplies avant la signature');
@@ -264,7 +281,7 @@ export class ResumeExecutifService {
     const id = identiteDemandeur(ctx.payload ?? {});
     const nom = id.nomComplet || ctx.client.fullName;
     const parts = [nom];
-    if (id.dateNaissance) parts.push(`né(e) le ${new Date(id.dateNaissance).toLocaleDateString('fr-FR')}`);
+    if (id.dateNaissance) parts.push(`né(e) le ${docDate(id.dateNaissance)}`);
     if (id.adresseDomicile) parts.push(`résidant ${id.adresseDomicile}`);
     return `${parts.join(', ')}.`;
   }

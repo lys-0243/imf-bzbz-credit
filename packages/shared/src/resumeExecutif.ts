@@ -1,7 +1,7 @@
 import type { EtatResumeExecutif } from './agentChecklist';
 import { computeCompteResultat } from './cf2Analyse';
 import { GARANTIE_TYPES, type GarantieType } from './cf5Garanties';
-import { conditionsPret, demandeInitiale, identiteDemandeur, totauxGaranties, type DossierContexte } from './dossierSynthese';
+import { demandeInitiale, identiteDemandeur, totauxGaranties, type DossierContexte } from './dossierSynthese';
 import { docDate, esc } from './documentsHtml';
 
 /**
@@ -98,7 +98,6 @@ export function chiffresResumeExecutif(
 ): ChiffresResume {
   const demande = demandeInitiale(ctx);
   const identite = identiteDemandeur(ctx.payload ?? {});
-  const conditions = conditionsPret(ctx);
   const cr = ctx.analyse ? computeCompteResultat(ctx.analyse) : null;
   const t = totauxGaranties(ctx);
   const somme = (types: GarantieType[]) => types.reduce((acc, k) => acc + t.demandeur.parType[k] + t.garant.parType[k], 0);
@@ -110,7 +109,9 @@ export function chiffresResumeExecutif(
     nomClient: identite.nomComplet || ctx.client.fullName,
     typeActivite: demande.business.type || demande.business.secteur,
     montantSollicite: demande.montant,
-    dureeMois: conditions.dureeMois,
+    // Durée proposée par l'agent (CF2.5), sinon celle de la demande : jamais la
+    // décision du comité, pour que le résumé signé ne change pas après l'envoi.
+    dureeMois: Number(ctx.analyse?.cf25?.echeanceMois) || demande.dureeMois || null,
     capacite: cr ? cr.capacitePaiement : null,
     objet: demande.but,
     cycle: opts.cycle,
@@ -294,4 +295,22 @@ export function lireSectionsIa(texte: string): Record<SectionResume, string> | n
     sections[k] = v.trim();
   }
   return sections;
+}
+
+/**
+ * Texte du résumé destiné à un LLM (contre-vérification de l'analyste) : les seuls
+ * paragraphes, sans en-tête (code client, soldes), sans signataire, et sans la
+ * phrase d'identité ajoutée en tête de la présentation (nom, naissance, adresse).
+ */
+export function texteResumePourIa(d: ResumeExecutifData): string {
+  const sansIdentite = (t: string) => {
+    // La phrase d'identité précède « Le client… » (consigne donnée à l'IA et texte par règles).
+    const i = t.indexOf('Le client');
+    if (i > 0) return t.slice(i).trim();
+    return t.replace(/^[^]*?(né\(e\) le|résidant)[^]*?\.(\s+|$)/, '').trim();
+  };
+  return SECTIONS_RESUME.map((k) => {
+    const corps = k === 'presentation' ? sansIdentite(d.sections[k]) : d.sections[k].trim();
+    return `${SECTION_RESUME_TITRES[k]}\n${corps}`;
+  }).join('\n\n');
 }

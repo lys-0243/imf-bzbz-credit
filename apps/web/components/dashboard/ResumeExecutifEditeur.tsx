@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import {
   SECTIONS_RESUME,
   SECTION_RESUME_TITRES,
@@ -75,9 +75,24 @@ export function ResumeExecutifEditeur<T>({
   const [busy, setBusy] = useState<null | 'generer' | 'enregistrer'>(null);
   const [signature, setSignature] = useState(false);
 
+  // Le dossier est rechargé par d'autres actions (brouillon, fiches, pièces) : on ne
+  // remplace la saisie locale que si elle n'a pas été modifiée, ou si le serveur a
+  // une nouvelle rédaction (génération) ou une nouvelle signature.
+  const dernier = useRef(vue.data);
   useEffect(() => {
-    setManuel(vue.data?.manuel ?? { codeClient: '', soldeUsd: '', soldeCdf: '' });
-    setSections(vue.data?.sections ?? vide());
+    const avant = dernier.current;
+    dernier.current = vue.data;
+    if (avant === vue.data) return;
+    const nouvelleVersion =
+      avant?.genereAt !== vue.data?.genereAt || avant?.signature?.signeAt !== vue.data?.signature?.signeAt;
+    const localModifie =
+      SECTIONS_RESUME.some((k) => sections[k] !== (avant?.sections[k] ?? '')) ||
+      (Object.keys(manuel) as (keyof typeof manuel)[]).some((k) => manuel[k] !== (avant?.manuel[k] ?? ''));
+    if (nouvelleVersion || !localModifie) {
+      setManuel(vue.data?.manuel ?? { codeClient: '', soldeUsd: '', soldeCdf: '' });
+      setSections(vue.data?.sections ?? vide());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vue.data]);
 
   const modifie = useMemo(() => {
