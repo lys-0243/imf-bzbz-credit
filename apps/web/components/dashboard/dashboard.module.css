@@ -4120,3 +4120,49 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Rendez-vous de visite (crédit AGR) : appel à gauche, résumé du dossier à droite. */
+.rdvGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.rdvChamps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 160px);
+  gap: 12px;
+}
+
+.rdvTel {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.descenteField input[type='time'] {
+  width: 100%;
+  border: 1px solid var(--imf-border-control);
+  border-radius: var(--imf-radius);
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: var(--imf-text);
+  padding: 10px 12px;
+  background: var(--imf-surface);
+}
+
+@media (max-width: 900px) {
+  .rdvGrid,
+  .rdvChamps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rdvListe {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--imf-muted);
+  white-space: nowrap;
+}

@@ -14,12 +14,15 @@ import {
   type AgentActiviteEnrichment,
   type AgentSalaireEnrichment,
   type FamilleProduit,
+  preremplirEligibilite,
 } from '@imf/shared';
 import { ApiError } from '../../lib/api';
 import { useToast } from '../Toast';
 import { dashStyles as styles } from './DashboardShell';
 
 type Props = {
+  /** Code produit : l'AGR préremplit l'éligibilité. */
+  produitCode?: string | null;
   famille: FamilleProduit;
   etatCivil?: string;
   payload: Record<string, any> | null | undefined;
@@ -168,6 +171,7 @@ function AmountField({
 
 export function AgentEnrichmentForm({
   famille,
+  produitCode,
   etatCivil,
   payload,
   disabled,
@@ -176,9 +180,9 @@ export function AgentEnrichmentForm({
   hint,
   onSave,
 }: Props) {
-  const [form, setForm] = useState(() =>
-    enrichmentFromPayload(famille, payload),
-  );
+  // Crédit AGR : éligibilité préremplie tant que la CF n'a jamais été enregistrée.
+  const initial = () => preremplirEligibilite(enrichmentFromPayload(famille, payload), payload, produitCode);
+  const [form, setForm] = useState(initial);
   const toast = useToast();
 
   const payloadSyncKey = useMemo(
@@ -187,7 +191,7 @@ export function AgentEnrichmentForm({
   );
 
   useEffect(() => {
-    setForm(enrichmentFromPayload(famille, payload));
+    setForm(initial());
     // Sync only when server enrichment content changes (not on every parent render).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payloadSyncKey captures payload+famille
   }, [payloadSyncKey]);

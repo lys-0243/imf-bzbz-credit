@@ -87,6 +87,15 @@ class RapportDto {
   rapportTexte!: string;
 }
 
+class RendezVousVisiteDto {
+  @ApiProperty({
+    example: '2026-12-15T09:00:00.000Z',
+    description: 'Date et heure de la visite convenue avec le client (ISO 8601)',
+  })
+  @IsDateString()
+  visiteAt!: string;
+}
+
 class StartVisiteDto {
   @ApiProperty({
     example: '2026-10-02T09:30:00.000Z',
@@ -296,6 +305,22 @@ export class TerrainController {
     @Body() dto: ResumeExecutifDto,
   ) {
     return this.terrain.saveResumeExecutif(user, id, dto);
+  }
+
+  @Post('agent/dossiers/:id/rendez-vous')
+  @Roles(Role.AGENT)
+  @ApiOperation({
+    summary: 'Fixer la date de visite (crédit AGR)',
+    description: 'Après l’appel au client : enregistre la date de visite et ouvre le terrain (DESCENTE).',
+  })
+  @ApiParam({ name: 'id', description: 'ID du dossier' })
+  @ApiBody({ type: RendezVousVisiteDto })
+  fixerRendezVous(
+    @CurrentUser() user: { id: string; role: Role },
+    @Param('id') id: string,
+    @Body() dto: RendezVousVisiteDto,
+  ) {
+    return this.terrain.fixerRendezVous(user, id, dto.visiteAt);
   }
 
   @Post('agent/dossiers/:id/releve-cbs')

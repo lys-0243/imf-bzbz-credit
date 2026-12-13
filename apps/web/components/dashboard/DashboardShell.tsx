@@ -9,6 +9,8 @@ import { CommandPalette } from '../poste/CommandPalette';
 import styles from './dashboard.module.css';
 
 export type SidebarDossier = {
+  /** Date de visite convenue avec le client (crédit AGR). */
+  rendezVousVisiteAt?: string | null;
   id: string;
   reference: string;
   type: string;

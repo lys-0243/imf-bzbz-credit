@@ -8,6 +8,7 @@ import {
   ETAT_CIVIL_LABELS,
   formatDureeLabel,
   formatMontantSouhaite,
+  formatRendezVous,
   getApplicableChecklistItems,
   etatLigneChecklist,
   libelleLigneChecklist,
@@ -71,6 +72,8 @@ export type DossierDetailData = {
   createdAt?: string;
   updatedAt?: string;
   agentValideAt?: string | null;
+  /** Date de visite convenue avec le client (crédit AGR). */
+  rendezVousVisiteAt?: string | null;
   client: {
     fullName: string;
     phone?: string;
@@ -1455,7 +1458,10 @@ export function DossierDetailView({
               <span className={styles.detailHeroType}>{produitLabel}</span>
               <span className={styles.detailHeroBadge}>{etatLabel}</span>
             </div>
-            <p className={styles.detailHeroRef}>Dossier n° {data.reference}</p>
+            <p className={styles.detailHeroRef}>
+              {data.rendezVousVisiteAt ? `Visite le ${formatRendezVous(data.rendezVousVisiteAt)} · ` : ''}
+              Dossier n° {data.reference}
+            </p>
           </div>
         </div>
 
