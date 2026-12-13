@@ -9,7 +9,8 @@ import {
   formatDureeLabel,
   formatMontantSouhaite,
   getApplicableChecklistItems,
-  etatPieceChecklist,
+  etatLigneChecklist,
+  type SourcesChecklist,
   montantSouhaiteFromPayload,
   TYPE_PIECE_LABELS,
   usesAnalyseAgrPack,
@@ -77,6 +78,8 @@ export type DossierDetailData = {
   visite?: { rapportTexte?: string | null } | null;
   scoreValue?: number | null;
   checklistAnswers?: ChecklistAnswers | null;
+  /** Ce que le dossier sait déjà (acte, fiches, pré-comité) : lignes cochées seules. */
+  sourcesChecklist?: SourcesChecklist | null;
   analyseCf2?: Cf2Analyse | null;
   usesAnalyseAgrPack?: boolean;
 };
@@ -900,6 +903,7 @@ export function DossierDetailView({
       const piece = byKind.get(kind);
       return {
         id: item.id,
+        item,
         kind,
         label: item.label,
         piece,
@@ -907,6 +911,7 @@ export function DossierDetailView({
       };
     });
   }, [famille, p, pieces]);
+  const kindsRecus = useMemo(() => new Set(pieces.map((piece) => piece.kind)), [pieces]);
 
   const { montantSouhaite, devise } = montantSouhaiteFromPayload(p);
   const montantLabel = formatMontantSouhaite(montantSouhaite, devise);
@@ -1021,18 +1026,26 @@ export function DossierDetailView({
               {docRows.map((row) => {
                 const avis = (docAvis[row.id] || '').trim();
                 const itemVal = answers?.values?.[row.id];
-                // AC automatique : pièce reçue ou dispensée (les pièces ne sont pas obligatoires).
-                const etat = etatPieceChecklist(row.received, { note: avis });
-                const acChecked = etat !== 'NON_FOURNIE';
+                // AC automatique : pièce reçue ou dispensée, ou ligne déduite du dossier
+                // (acte signé, fiches remplies…) — voir etatLigneChecklist.
+                const ligne = etatLigneChecklist(
+                  row.item,
+                  kindsRecus,
+                  data.sourcesChecklist ?? null,
+                  { note: avis },
+                  answers?.flags?.hasGarant !== false,
+                );
+                const etat = ligne.etat;
+                const fait = etat === 'FAIT' || etat === 'RECUE';
+                const acChecked = fait || etat === 'DISPENSEE';
                 const acDisabled = true;
                 const scChecked = Boolean(itemVal?.sc);
                 const boChecked = Boolean(itemVal?.bo);
                 const ext = inferDocExt(row.piece?.blobPath);
-                const statusLabel =
-                  etat === 'RECUE' ? 'Reçu' : etat === 'DISPENSEE' ? 'Dispensé' : 'Non fourni';
-                const statusClass = row.received
+                const statusLabel = ligne.libelle;
+                const statusClass = fait
                   ? styles.checklistStatusOk
-                  : avis
+                  : etat === 'DISPENSEE'
                     ? styles.checklistStatusAvis
                     : styles.checklistStatusMiss;
                 return (
@@ -1070,7 +1083,7 @@ export function DossierDetailView({
                       {statusLabel}
                     </span>
                     <div className={styles.checklistActions}>
-                      {canManageDocs ? (
+                      {canManageDocs && !ligne.automatique ? (
                         <button
                           type="button"
                           className={styles.checklistIconBtn}
@@ -1113,7 +1126,7 @@ export function DossierDetailView({
                       >
                         <ChecklistActionIcon name="download" />
                       </button>
-                      {canManageDocs && !row.received ? (
+                      {canManageDocs && !row.received && !ligne.automatique ? (
                         <button
                           type="button"
                           className={`${styles.checklistIconBtn} ${styles.checklistIconBtnAvis}`}
@@ -1141,7 +1154,7 @@ export function DossierDetailView({
                         className={`${styles.checklistRole} ${
                           acChecked ? styles.checklistRoleOn : ''
                         } ${acDisabled ? styles.checklistRoleDisabled : ''}`}
-                        title="Agent Crédit — automatique : pièce reçue ou dispensée"
+                        title="Agent Crédit — automatique : pièce reçue ou dispensée, ou élément du dossier fait"
                       >
                         <input
                           type="checkbox"
