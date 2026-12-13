@@ -239,7 +239,7 @@ export function resumeExecutifHtml(
   const cell = 'border:1px solid #444;padding:4px 6px';
   const titre = (t: string) => `<h3 style="font-size:15px;margin:16px 0 6px">${esc(t)}</h3>`;
   const entete = lignesEntete(d, c)
-    .map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;width:42%">${esc(k)}</td><td style="padding:2px 0">: ${esc(v)}</td></tr>`)
+    .map(([k, v]) => `<tr><td style="border:none;padding:2px 12px 2px 0;width:42%">${esc(k)}</td><td style="border:none;padding:2px 0">: ${esc(v)}</td></tr>`)
     .join('');
   const cr = lignesCompteResultat(c);
   const tableCr = cr.length
@@ -247,14 +247,14 @@ export function resumeExecutifHtml(
         .map(([l, v]) => `<tr><td style="${cell}">${esc(l)}</td><td style="${cell};text-align:right">${esc(montant(v, c.devise))}</td></tr>`)
         .join('')}</table>`
     : '';
-  const tableGar = `<table style="border-collapse:collapse;margin:8px 0;width:100%"><tr><th style="${cell}">RUBRIQUES</th>${QUOTITES_GARANTIE.map(
+  const tableGar = `<div style="overflow-x:auto"><table style="border-collapse:collapse;margin:8px 0;width:100%;min-width:520px;table-layout:auto"><tr><th style="${cell}">RUBRIQUES</th>${QUOTITES_GARANTIE.map(
     (q) => `<th style="${cell}">${q * 100} %</th>`,
   ).join('')}</tr>${lignesGaranties(c)
     .map(
       ([l, v]) =>
         `<tr><td style="${cell}">${esc(l)}</td>${QUOTITES_GARANTIE.map((q) => `<td style="${cell};text-align:right">${v ? nombre(v * q) : '-'}</td>`).join('')}</tr>`,
     )
-    .join('')}</table>`;
+    .join('')}</table></div>`;
   const corps = SECTIONS_RESUME.map((k) => {
     let bloc = titre(SECTION_RESUME_TITRES[k]) + paragraphes(d.sections[k]);
     if (k === 'analyse') bloc += tableCr;

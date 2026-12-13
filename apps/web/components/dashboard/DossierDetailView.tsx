@@ -23,6 +23,7 @@ import {
   dureePretPrecedentLabel,
   pretPrecedentDuPayload,
 } from '@imf/shared';
+import type { ResumeExecutifVue } from './ResumeExecutifEditeur';
 import { getApiUrl, getToken } from '../../lib/api';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { PiecePreview, type PreviewPiece } from '../documents/PiecePreview';
@@ -81,6 +82,8 @@ export type DossierDetailData = {
   checklistAnswers?: ChecklistAnswers | null;
   /** Ce que le dossier sait déjà (acte, fiches, pré-comité) : lignes cochées seules. */
   sourcesChecklist?: SourcesChecklist | null;
+  /** Résumé exécutif structuré (crédit AGR) ; null pour les autres produits. */
+  resumeExecutif?: ResumeExecutifVue | null;
   analyseCf2?: Cf2Analyse | null;
   usesAnalyseAgrPack?: boolean;
 };

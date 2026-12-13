@@ -25,6 +25,7 @@ import { PageError, PageLoading, PageStateBlock } from './PageState';
 import { PronosticDecisionFields, usePronosticDecision } from './PronosticDecisionForm';
 import { PronosticPanel, type PronosticView } from './PronosticPanel';
 import { PrecontroleAgent } from '../poste/DossierWorkspace';
+import { ETAT_RESUME_LIBELLES, ResumeExecutifEditeur } from './ResumeExecutifEditeur';
 import { PointsRetour } from '../poste/ParcoursChronologie';
 
 type Piece = {
@@ -158,7 +159,16 @@ export default function AgentDossierPanel({
     }
 
     if (canEdit) {
-      if (!(rapport || '').trim()) {
+      if (data.resumeExecutif) {
+        if (data.resumeExecutif.etat !== 'SIGNE') {
+          actions.push({
+            id: 'resume_executif',
+            label: 'Rédiger et signer le résumé exécutif',
+            reason: `Résumé exécutif : ${ETAT_RESUME_LIBELLES[data.resumeExecutif.etat].toLowerCase()}`,
+            drawer: 'soumettre',
+          });
+        }
+      } else if (!(rapport || '').trim()) {
         actions.push({
           id: 'resume_executif',
           label: 'Générer et valider le résumé',
@@ -172,7 +182,10 @@ export default function AgentDossierPanel({
         answers,
         uploadedKinds,
         rapport,
-        { produitCode: data.produit?.code ?? data.type ?? null },
+        {
+          produitCode: data.produit?.code ?? data.type ?? null,
+          resume: data.resumeExecutif?.etat ?? null,
+        },
       );
       for (const issue of checklistIssues) {
         if (issue.itemId === 'resume_executif') continue;
@@ -237,10 +250,13 @@ export default function AgentDossierPanel({
         method: 'PUT',
         body: JSON.stringify({ answers }),
       });
-      await apiFetch(`/agent/dossiers/${id}/rapport`, {
-        method: 'POST',
-        body: JSON.stringify({ rapportTexte: rapport }),
-      });
+      // AGR : le texte est écrit par la signature du résumé structuré.
+      if (!data?.resumeExecutif) {
+        await apiFetch(`/agent/dossiers/${id}/rapport`, {
+          method: 'POST',
+          body: JSON.stringify({ rapportTexte: rapport }),
+        });
+      }
       await load();
       setMsg('Brouillon enregistré.');
       toast.success('Brouillon enregistré.');
@@ -342,10 +358,12 @@ export default function AgentDossierPanel({
       method: 'PUT',
       body: JSON.stringify({ answers }),
     });
-    await apiFetch(`/agent/dossiers/${id}/rapport`, {
-      method: 'POST',
-      body: JSON.stringify({ rapportTexte: rapport }),
-    });
+    if (!data?.resumeExecutif) {
+      await apiFetch(`/agent/dossiers/${id}/rapport`, {
+        method: 'POST',
+        body: JSON.stringify({ rapportTexte: rapport }),
+      });
+    }
   }
 
   async function soumettre() {
@@ -498,53 +516,64 @@ export default function AgentDossierPanel({
         ) : null}
       </div>
 
-      <div className={styles.detailTableBlock}>
-        <h3 className={styles.detailTableTitle}>2. Résumé exécutif (IA)</h3>
-        <p className={styles.descenteCardHint}>
-          {decision.pronostic
-            ? 'Le résumé est rédigé à partir de l’avis ci-dessus : même décision, même montant, mêmes ratios.'
-            : 'Générez d’abord l’avis IA : le résumé s’appuie dessus.'}
-        </p>
-        {resumePronosticId &&
-        decision.pronostic &&
-        decision.pronostic.id !== resumePronosticId &&
-        rapport.trim() ? (
-          <p className={styles.msgErr}>
-            L’avis IA a été régénéré depuis ce résumé : régénérez le résumé
-            pour qu’il reste cohérent.
+      {data.resumeExecutif ? (
+        <ResumeExecutifEditeur<DossierDetail>
+          id={id}
+          vue={data.resumeExecutif}
+          nomAttendu={data.agent?.displayName ?? ''}
+          canEdit={canEdit}
+          avisDisponible={Boolean(decision.pronostic)}
+          onDossier={(d) => setData(d)}
+        />
+      ) : (
+        <div className={styles.detailTableBlock}>
+          <h3 className={styles.detailTableTitle}>2. Résumé exécutif (IA)</h3>
+          <p className={styles.descenteCardHint}>
+            {decision.pronostic
+              ? 'Le résumé est rédigé à partir de l’avis ci-dessus : même décision, même montant, mêmes ratios.'
+              : 'Générez d’abord l’avis IA : le résumé s’appuie dessus.'}
           </p>
-        ) : null}
-        <div className={styles.descenteResumeActions}>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.btnPrimary}`}
-            onClick={generateResume}
-            disabled={!canEdit || generating || busy || !decision.pronostic}
-          >
-            {generating
-              ? 'Génération en cours…'
-              : 'Générer un résumé du dossier'}
-          </button>
-          {canEdit && rapport.trim() ? (
+          {resumePronosticId &&
+          decision.pronostic &&
+          decision.pronostic.id !== resumePronosticId &&
+          rapport.trim() ? (
+            <p className={styles.msgErr}>
+              L’avis IA a été régénéré depuis ce résumé : régénérez le résumé
+              pour qu’il reste cohérent.
+            </p>
+          ) : null}
+          <div className={styles.descenteResumeActions}>
             <button
               type="button"
-              className={`${styles.btn} ${styles.btnSecondary}`}
-              onClick={saveDraft}
-              disabled={busy || generating}
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={generateResume}
+              disabled={!canEdit || generating || busy || !decision.pronostic}
             >
-              Valider / enregistrer le résumé
+              {generating
+                ? 'Génération en cours…'
+                : 'Générer un résumé du dossier'}
             </button>
-          ) : null}
+            {canEdit && rapport.trim() ? (
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={saveDraft}
+                disabled={busy || generating}
+              >
+                Valider / enregistrer le résumé
+              </button>
+            ) : null}
+          </div>
+          <textarea
+            className={styles.opsInlineTextarea}
+            value={rapport}
+            disabled={!canEdit || generating}
+            rows={12}
+            placeholder="Cliquez sur « Générer un résumé du dossier » pour lancer l’Agent IA."
+            onChange={(e) => setRapport(e.target.value)}
+          />
         </div>
-        <textarea
-          className={styles.opsInlineTextarea}
-          value={rapport}
-          disabled={!canEdit || generating}
-          rows={12}
-          placeholder="Cliquez sur « Générer un résumé du dossier » pour lancer l’Agent IA."
-          onChange={(e) => setRapport(e.target.value)}
-        />
-      </div>
+      )}
 
       <div className={styles.descenteFooterActions}>
         <button
