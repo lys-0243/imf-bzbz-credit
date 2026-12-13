@@ -172,6 +172,7 @@ export default function AgentDossierPanel({
         answers,
         uploadedKinds,
         rapport,
+        { produitCode: data.produit?.code ?? data.type ?? null },
       );
       for (const issue of checklistIssues) {
         if (issue.itemId === 'resume_executif') continue;

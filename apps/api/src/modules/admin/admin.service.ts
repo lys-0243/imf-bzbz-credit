@@ -19,6 +19,7 @@ import {
   usesAnalyseAgrPack,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sourcesChecklist } from '../dossiers/sources-checklist';
 import { AuditService } from '../audit/audit.service';
 
 const USER_SELECT = {
@@ -195,11 +196,22 @@ export class AdminService {
         pieces: { orderBy: { createdAt: 'asc' } },
         visite: true,
         transitions: { orderBy: { createdAt: 'asc' } },
+        formulaires: { select: { code: true, data: true } },
+        actesEngagement: { select: { agentId: true, signeAt: true, retireAt: true } },
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
+    const { formulaires, actesEngagement, ...dossier } = d;
     return {
-      ...d,
+      ...dossier,
+      sourcesChecklist: sourcesChecklist({
+        agentId: d.agentId,
+        famille: d.produit.famille,
+        payload: d.payload,
+        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+        formulaires,
+        actes: actesEngagement,
+      }),
       type: d.produit.code,
       etatLabel: DOSSIER_ETAT_LABELS[d.etat],
       editable: false,

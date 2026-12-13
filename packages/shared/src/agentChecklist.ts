@@ -1,3 +1,4 @@
+import { usesAnalyseAgrPack } from './analyseAgrPack';
 /** Aligné sur FamilleProduit (évite import circulaire avec index). */
 export type FamilleProduitRef = 'SALAIRE' | 'ACTIVITE';
 
@@ -651,8 +652,11 @@ export function validateAgentChecklist(
   answers: ChecklistAnswers,
   uploadedKinds: Set<string>,
   rapportTexte?: string | null,
+  options: { produitCode?: string | null } = {},
 ): ChecklistValidationIssue[] {
   const flags = answers.flags ?? {};
+  // Dare-Dare n'a pas d'onglet checklist : l'agent n'y téléverse aucune pièce.
+  const exigerPieces = usesAnalyseAgrPack(options.produitCode ?? null);
   const items = getApplicableChecklistItems(famille, payload, flags, 'AGENT');
   const issues: ChecklistValidationIssue[] = [];
 
@@ -664,7 +668,7 @@ export function validateAgentChecklist(
     // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score,
     // sauf celles marquées `bloquant` (lettre de demande).
     if (item.input === 'upload') {
-      if (item.bloquant && !uploadedKinds.has(item.kind ?? item.id)) {
+      if (item.bloquant && exigerPieces && !uploadedKinds.has(item.kind ?? item.id)) {
         issues.push({ itemId: item.id, label: item.label, reason: 'Pièce manquante' });
       }
       continue;
@@ -807,4 +811,13 @@ export function etatLigneChecklist(
     // sinon (dossiers anciens) l'agent peut encore l'ajouter.
     automatique: item.id === 'piece_identite' && etat === 'RECUE',
   };
+}
+
+/**
+ * Problèmes de checklist pris en compte par le score et le pronostic : ni le résumé
+ * exécutif (rédigé à partir du pronostic), ni les pièces bloquantes (qui bloquent
+ * l'envoi du dossier, pas la qualité de l'analyse).
+ */
+export function issuesChecklistPourScore(issues: ChecklistValidationIssue[]): ChecklistValidationIssue[] {
+  return issues.filter((i) => i.itemId !== 'resume_executif' && i.reason !== 'Pièce manquante');
 }

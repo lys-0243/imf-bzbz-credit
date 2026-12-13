@@ -4,6 +4,7 @@ import {
   AGENT_CHECKLIST_CATALOG,
   etatLigneChecklist,
   fichesAnalyseManquantes,
+  issuesChecklistPourScore,
   validateAgentChecklist,
   type SourcesChecklist,
 } from '../dist/index.js';
@@ -112,5 +113,22 @@ describe('validateAgentChecklist : lettre de demande bloquante', () => {
   test('avec lettre → pas d’issue pour elle', () => {
     const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(['lettre_demande_pret']), 'résumé');
     assert.ok(!issues.some((i) => i.itemId === 'lettre_demande_pret'));
+  });
+});
+
+describe('lettre de demande : Dare-Dare et score', () => {
+  const answers = { flags: { hasGarant: true }, values: {} };
+  test('Dare-Dare (pas d’onglet checklist) → lettre non exigée', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'résumé', { produitCode: 'DARE_DARE' });
+    assert.ok(!issues.some((i) => i.itemId === 'lettre_demande_pret'));
+  });
+  test('AGR → lettre exigée', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'résumé', { produitCode: 'AGR' });
+    assert.ok(issues.some((i) => i.itemId === 'lettre_demande_pret'));
+  });
+  test('le score ignore les pièces bloquantes et le résumé exécutif', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), '');
+    const pourScore = issuesChecklistPourScore(issues);
+    assert.ok(!pourScore.some((i) => i.itemId === 'lettre_demande_pret' || i.itemId === 'resume_executif'));
   });
 });

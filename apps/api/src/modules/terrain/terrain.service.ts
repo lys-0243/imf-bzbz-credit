@@ -751,6 +751,7 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
       answers,
       uploadedKinds,
       d.visite.rapportTexte,
+      { produitCode: d.produit.code },
     );
     if (issues.length) {
       throw new BadRequestException({
