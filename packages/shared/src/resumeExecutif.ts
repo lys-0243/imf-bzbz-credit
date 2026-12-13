@@ -54,6 +54,8 @@ export type ResumeExecutifData = {
   version: 1;
   pronosticId: string | null;
   genereAt: string | null;
+  /** Date d'extraction du relevé CBS sur lequel les paragraphes ont été rédigés. */
+  releveExtraitLe: string | null;
   manuel: { codeClient: string; soldeUsd: string; soldeCdf: string };
   sections: Record<SectionResume, string>;
   signature: null | {
@@ -80,6 +82,7 @@ export function normaliserResumeExecutif(raw: unknown): ResumeExecutifData {
     version: 1,
     pronosticId: str(o.pronosticId) || null,
     genereAt: str(o.genereAt) || null,
+    releveExtraitLe: str(o.releveExtraitLe) || null,
     manuel: { codeClient: str(m.codeClient), soldeUsd: str(m.soldeUsd), soldeCdf: str(m.soldeCdf) },
     sections: Object.fromEntries(SECTIONS_RESUME.map((k) => [k, str(sec[k])])) as Record<SectionResume, string>,
     signature:
@@ -92,6 +95,14 @@ export function normaliserResumeExecutif(raw: unknown): ResumeExecutifData {
           }
         : null,
   };
+}
+
+/**
+ * Vrai quand le relevé CBS a été récupéré ou actualisé après la rédaction des
+ * paragraphes : le texte (« Relevé bancaire ») ne correspond plus aux chiffres.
+ */
+export function releveChangeDepuisRedaction(d: ResumeExecutifData, extraitLeCourant: string | null): boolean {
+  return (d.releveExtraitLe ?? null) !== (extraitLeCourant ?? null);
 }
 
 const TYPES_STOCK: GarantieType[] = ['ST'];

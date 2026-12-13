@@ -104,7 +104,7 @@ export function ResumeExecutifEditeur<T>({
   }, [vue.data, sections, manuel]);
 
   const apercu = useMemo(
-    () => resumeExecutifHtml({ ...(vue.data ?? { version: 1, pronosticId: null, genereAt: null, signature: null }), manuel, sections } as ResumeExecutifData, vue.data?.signature?.chiffres && vue.etat === 'SIGNE' ? vue.data.signature.chiffres : vue.chiffres),
+    () => resumeExecutifHtml({ ...(vue.data ?? { version: 1, pronosticId: null, genereAt: null, releveExtraitLe: null, signature: null }), manuel, sections } as ResumeExecutifData, vue.data?.signature?.chiffres && vue.etat === 'SIGNE' ? vue.data.signature.chiffres : vue.chiffres),
     [vue, manuel, sections],
   );
 

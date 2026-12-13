@@ -76,6 +76,9 @@ export function normaliserReleve(json: unknown): BankingReleve | null {
 /** Agrégats par devise : seule forme du relevé transmise au LLM (pas de libellés). */
 export function syntheseReleve(r: BankingReleve): Record<DeviseReleve, SyntheseDevise | null> {
   const out = {} as Record<DeviseReleve, SyntheseDevise | null>;
+  // Durée de la période en mois (3 mois glissants → 3), pour une moyenne qui ne gonfle pas un compte peu actif.
+  const jours = (Date.parse(r.periode.au) - Date.parse(r.periode.du)) / 86_400_000;
+  const moisPeriode = Number.isFinite(jours) && jours > 0 ? Math.max(1, Math.round(jours / 30.44)) : 0;
   for (const devise of DEVISES_RELEVE) {
     const ms = r.mouvements.filter((m) => m.devise === devise).sort((a, b) => a.date.localeCompare(b.date));
     const soldeFin = r.soldes[devise] ?? (ms.length ? ms[ms.length - 1].solde : null);
@@ -85,7 +88,7 @@ export function syntheseReleve(r: BankingReleve): Record<DeviseReleve, SyntheseD
     }
     const totalCredits = arrondi(ms.reduce((s, m) => s + m.credit, 0));
     const totalDebits = arrondi(ms.reduce((s, m) => s + m.debit, 0));
-    const mois = new Set(ms.map((m) => m.date.slice(0, 7))).size;
+    const mois = moisPeriode || new Set(ms.map((m) => m.date.slice(0, 7))).size;
     out[devise] = {
       operations: ms.length,
       totalCredits,

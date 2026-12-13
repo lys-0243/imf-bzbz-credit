@@ -823,6 +823,8 @@ export function etatLigneChecklist(
     }
     case 'releve_compte_3mois': {
       const r = sources?.releve ?? null;
+      // Ancien dossier : relevé scanné avant le relevé CBS.
+      if (!r && kindsRecus.has('releve_compte_3mois')) return auto(true, 'Pièce téléversée', '');
       return auto(Boolean(r), r ? `Relevé CBS du ${new Date(r.extraitLe).toLocaleDateString('fr-FR')}` : '', 'À récupérer');
     }
     case 'formulaire_demande_credit':

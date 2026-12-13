@@ -198,6 +198,11 @@ describe('Relevé de compte CBS (AGR)', () => {
     assert.equal(avec.etat, 'FAIT');
     assert.equal(avec.libelle, 'Relevé CBS du 13/12/2026');
   });
+  test('ancien dossier AGR avec relevé scanné et sans relevé CBS : pièce reconnue', () => {
+    const l = etatLigneChecklist(it, new Set(['releve_compte_3mois']), sources(), null, true, 'AGR');
+    assert.equal(l.etat, 'FAIT');
+    assert.equal(l.libelle, 'Pièce téléversée');
+  });
   test('hors AGR : pièce à téléverser, comme avant', () => {
     const l = etatLigneChecklist(it, new Set(), sources({ releve: { extraitLe: '2026-12-13T10:00:00Z' } }), null, true, 'SALAIRE');
     assert.notEqual(l.automatique, true);

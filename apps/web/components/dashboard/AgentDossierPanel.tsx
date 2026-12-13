@@ -195,10 +195,12 @@ export default function AgentDossierPanel({
         {
           produitCode: data.produit?.code ?? data.type ?? null,
           resume: data.resumeExecutif?.etat ?? null,
+          releve: Boolean(data.releveCbs),
         },
       );
       for (const issue of checklistIssues) {
-        if (issue.itemId === 'resume_executif') continue;
+        // Résumé et relevé CBS ont leur propre action en attente.
+        if (issue.itemId === 'resume_executif' || issue.itemId === 'releve_compte_3mois') continue;
         actions.push({
           id: issue.itemId,
           label: issue.label,

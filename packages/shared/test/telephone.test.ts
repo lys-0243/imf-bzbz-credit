@@ -26,3 +26,13 @@ describe('Téléphone RDC', () => {
     assert.equal(libelleTelephone({}), '—');
   });
 });
+
+describe('Formats courants en RDC', () => {
+  test('préfixe international 00 et 0 national gardé après +243', () => {
+    assert.equal(normaliserTelephoneRdc('00243812345678'), '+243812345678');
+    assert.equal(normaliserTelephoneRdc('+243 081 234 5678'), '+243812345678');
+    assert.equal(normaliserTelephoneRdc('+2430812345678'), '+243812345678');
+    assert.equal(normaliserTelephoneRdc('002430812345678'), '+243812345678');
+    assert.equal(normaliserTelephoneRdc('+24381234567'), null);
+  });
+});

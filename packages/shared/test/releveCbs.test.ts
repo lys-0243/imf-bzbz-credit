@@ -50,3 +50,16 @@ describe('Relevé CBS', () => {
     assert.match(html, /Solde CDF[^]*?—/);
   });
 });
+
+describe('Moyenne mensuelle des dépôts', () => {
+  test('divisée par les mois de la période, pas par les mois avec mouvement', () => {
+    const r = {
+      numeroCompte: '1', codeClient: 'C', intitule: 'X', extraitLe: '2026-12-13T10:00:00Z',
+      periode: { du: '2026-09-13', au: '2026-12-13' },
+      soldes: { USD: 900, CDF: null },
+      mouvements: [{ date: '2026-10-05', libelle: 'Dépôt', devise: 'USD', debit: 0, credit: 900, solde: 900 }],
+    } as unknown as BankingReleve;
+    const usd = syntheseReleve(r).USD!;
+    assert.equal(usd.creditsMensuelsMoyens, 300);
+  });
+});

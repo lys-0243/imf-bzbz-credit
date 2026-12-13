@@ -8,6 +8,7 @@ import {
   lireSectionsIa,
   normalizeFormulaires,
   normaliserResumeExecutif,
+  releveChangeDepuisRedaction,
   resumeExecutifHtml,
   texteResumeExecutif,
   texteResumePourIa,
@@ -255,5 +256,17 @@ describe('Résumé exécutif — relevé CBS', () => {
     const signe = { ...brouillon(), signature: { nomSignataire: 'P K', signeAt: '2026-12-13T10:00:00Z', pronosticId: 'p1', chiffres: c1 } };
     assert.equal(etatResumeExecutif(signe, { chiffres: c1, pronosticId: 'p1', pronosticAJour: true }), 'SIGNE');
     assert.equal(etatResumeExecutif(signe, { chiffres: avec(releve(900)), pronosticId: 'p1', pronosticAJour: true }), 'A_RESIGNER');
+  });
+});
+
+describe('Relevé actualisé après la rédaction du résumé', () => {
+  test('signature refusée tant que le résumé n’est pas régénéré', () => {
+    const redige = normaliserResumeExecutif({ genereAt: '2026-12-13T09:00:00Z', releveExtraitLe: '2026-12-13T08:00:00Z' });
+    assert.equal(redige.releveExtraitLe, '2026-12-13T08:00:00Z');
+    assert.equal(releveChangeDepuisRedaction(redige, '2026-12-13T08:00:00Z'), false);
+    assert.equal(releveChangeDepuisRedaction(redige, '2026-12-13T11:00:00Z'), true);
+    const sansReleve = normaliserResumeExecutif({ genereAt: '2026-12-13T09:00:00Z' });
+    assert.equal(releveChangeDepuisRedaction(sansReleve, '2026-12-13T11:00:00Z'), true);
+    assert.equal(releveChangeDepuisRedaction(sansReleve, null), false);
   });
 });

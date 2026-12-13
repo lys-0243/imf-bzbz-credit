@@ -1,10 +1,11 @@
 /**
  * Téléphone du client (RDC) : +243 suivi de 9 chiffres. Accepte 0XXXXXXXXX,
- * 243XXXXXXXXX et +243XXXXXXXXX, avec espaces, tirets ou points.
+ * 243XXXXXXXXX, +243XXXXXXXXX et 00243XXXXXXXXX, avec ou sans le 0 national
+ * après l'indicatif, et avec espaces, tirets ou points.
  */
 export function normaliserTelephoneRdc(v: string | null | undefined): string | null {
   const brut = String(v ?? '').replace(/[\s.\-()]/g, '');
-  const m = /^(?:\+?243|0)(\d{9})$/.exec(brut);
+  const m = /^(?:(?:\+|00)?2430?|0)(\d{9})$/.exec(brut);
   return m ? `+243${m[1]}` : null;
 }
 

@@ -21,6 +21,7 @@ import {
   normaliserResumeExecutif,
   PRONOSTIC_RECOMMANDATION_LABELS,
   SECTIONS_RESUME,
+  releveChangeDepuisRedaction,
   texteResumeExecutif,
   type ChiffresResume,
   type DossierContexte,
@@ -217,12 +218,18 @@ export class ResumeExecutifService {
   }
 
   /** Nouveaux paragraphes (IA ou règles) : les champs manuels sont gardés. */
-  async enregistrerGeneration(dossierId: string, sections: Record<SectionResume, string>, pronosticId: string) {
+  async enregistrerGeneration(
+    dossierId: string,
+    sections: Record<SectionResume, string>,
+    pronosticId: string,
+    releveExtraitLe: string | null,
+  ) {
     const actuel = await this.lire(dossierId);
     await this.ecrire(dossierId, {
       ...actuel,
       sections,
       pronosticId,
+      releveExtraitLe,
       genereAt: new Date().toISOString(),
       signature: null,
     });
@@ -233,13 +240,16 @@ export class ResumeExecutifService {
     if (!nomSignatureCorrespond(nomSignataire, nomAttendu)) {
       throw new BadRequestException(`Tapez votre nom complet tel qu’il figure sur votre compte : ${nomAttendu}`);
     }
-    const { courant, chiffres } = await this.contexte(dossierId);
+    const { courant, chiffres, releve } = await this.contexte(dossierId);
     if (!courant || !courant.aJour) {
       throw new ConflictException('L’avis IA n’est pas à jour : régénérez-le, puis le résumé, avant de signer');
     }
     const actuel = await this.lire(dossierId);
     if (actuel.pronosticId && actuel.pronosticId !== courant.pronostic.id) {
       throw new ConflictException('L’avis IA a été régénéré depuis la rédaction du résumé : régénérez le résumé avant de signer');
+    }
+    if (releveChangeDepuisRedaction(actuel, releve?.extraitLe ?? null)) {
+      throw new ConflictException('Le relevé CBS a été actualisé depuis la rédaction du résumé : régénérez le résumé avant de signer');
     }
     const vides = SECTIONS_RESUME.filter((k) => !actuel.sections[k].trim());
     if (vides.length) {
@@ -276,7 +286,7 @@ export class ResumeExecutifService {
     // Le nom, la date de naissance et l'adresse ne partent jamais au LLM : ils sont
     // ajoutés ici, en tête de la présentation.
     if (ia) sections.presentation = `${this.introPresentation(ctx)} ${ia.presentation}`.trim();
-    await this.enregistrerGeneration(dossierId, sections, courant.pronostic.id);
+    await this.enregistrerGeneration(dossierId, sections, courant.pronostic.id, releve?.extraitLe ?? null);
     return this.etat(dossierId);
   }
 
