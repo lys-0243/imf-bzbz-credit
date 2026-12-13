@@ -10,6 +10,7 @@ import {
   formatMontantSouhaite,
   getApplicableChecklistItems,
   etatLigneChecklist,
+  libelleLigneChecklist,
   type SourcesChecklist,
   montantSouhaiteFromPayload,
   TYPE_PIECE_LABELS,
@@ -890,6 +891,7 @@ export function DossierDetailView({
     return data.agentValideAt || null;
   }, [transitions, data.agentValideAt]);
 
+  const produitCode = data.produit?.code ?? data.type ?? null;
   const docRows = useMemo(() => {
     const uploadItems = getApplicableChecklistItems(
       famille,
@@ -905,12 +907,12 @@ export function DossierDetailView({
         id: item.id,
         item,
         kind,
-        label: item.label,
+        label: libelleLigneChecklist(item, produitCode),
         piece,
         received: Boolean(piece),
       };
     });
-  }, [famille, p, pieces]);
+  }, [famille, p, pieces, produitCode]);
   const kindsRecus = useMemo(() => new Set(pieces.map((piece) => piece.kind)), [pieces]);
 
   const { montantSouhaite, devise } = montantSouhaiteFromPayload(p);
@@ -1034,6 +1036,7 @@ export function DossierDetailView({
                   data.sourcesChecklist ?? null,
                   { note: avis },
                   answers?.flags?.hasGarant !== false,
+                  produitCode,
                 );
                 const etat = ligne.etat;
                 const fait = etat === 'FAIT' || etat === 'RECUE';

@@ -1,4 +1,3 @@
-import { usesAnalyseAgrPack } from './analyseAgrPack';
 /** Aligné sur FamilleProduit (évite import circulaire avec index). */
 export type FamilleProduitRef = 'SALAIRE' | 'ACTIVITE';
 
@@ -652,11 +651,11 @@ export function validateAgentChecklist(
   answers: ChecklistAnswers,
   uploadedKinds: Set<string>,
   rapportTexte?: string | null,
-  options: { produitCode?: string | null } = {},
+  options: { produitCode?: string | null; resume?: EtatResumeExecutif | null } = {},
 ): ChecklistValidationIssue[] {
   const flags = answers.flags ?? {};
-  // Dare-Dare n'a pas d'onglet checklist : l'agent n'y téléverse aucune pièce.
-  const exigerPieces = usesAnalyseAgrPack(options.produitCode ?? null);
+  // Pièces bloquantes et résumé signé : produit pilote (AGR) seulement.
+  const pilote = estProduitPilote(options.produitCode);
   const items = getApplicableChecklistItems(famille, payload, flags, 'AGENT');
   const issues: ChecklistValidationIssue[] = [];
 
@@ -668,7 +667,7 @@ export function validateAgentChecklist(
     // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score,
     // sauf celles marquées `bloquant` (lettre de demande).
     if (item.input === 'upload') {
-      if (item.bloquant && exigerPieces && !uploadedKinds.has(item.kind ?? item.id)) {
+      if (item.bloquant && pilote && !uploadedKinds.has(item.kind ?? item.id)) {
         issues.push({ itemId: item.id, label: item.label, reason: 'Pièce manquante' });
       }
       continue;
@@ -690,6 +689,12 @@ export function validateAgentChecklist(
         });
       }
     } else if (item.input === 'text') {
+      if (item.id === 'resume_executif' && pilote) {
+        if (options.resume !== 'SIGNE') {
+          issues.push({ itemId: item.id, label: item.label, reason: 'Résumé exécutif non signé' });
+        }
+        continue;
+      }
       const text =
         item.id === 'resume_executif'
           ? (rapportTexte ?? val?.text ?? '').trim()
@@ -734,7 +739,23 @@ export type SourcesChecklist = {
   /** Fiches enregistrées : 'CF1' (enrichissement agent complet), 'CF2', et codes de formulaires. */
   fichesRemplies: string[];
   preComiteComplet: boolean;
+  /** Résumé exécutif structuré (AGR) ; null s'il n'existe pas encore. */
+  resume?: { etat: EtatResumeExecutif; signeAt: string | null } | null;
 };
+
+/** Produit pilote du circuit : seules ses lignes sont automatiques. */
+export const PRODUIT_PILOTE = 'AGR';
+export function estProduitPilote(code: string | null | undefined): boolean {
+  return code === PRODUIT_PILOTE;
+}
+
+export type EtatResumeExecutif = 'A_REDIGER' | 'BROUILLON' | 'SIGNE' | 'A_RESIGNER';
+
+/** Libellé affiché d'une ligne (le résumé exécutif AGR n'est plus un PDF / scan). */
+export function libelleLigneChecklist(item: ChecklistItemDef, produitCode: string | null): string {
+  if (item.id === 'resume_executif_pdf' && estProduitPilote(produitCode)) return 'Résumé exécutif du crédit';
+  return item.label;
+}
 
 export type EtatLigneChecklist = {
   etat: EtatPieceChecklist | 'FAIT' | 'A_FAIRE';
@@ -750,6 +771,7 @@ export const LIGNES_CHECKLIST_AUTOMATIQUES: readonly string[] = [
   'fiche_analyse',
   'fiche_visite_pre_comite',
   'plan_de_route',
+  'resume_executif_pdf',
 ];
 
 /** Fiches d'analyse attendues de l'agent (CF1 à CF6.1) : code → libellé court. */
@@ -776,13 +798,21 @@ export function etatLigneChecklist(
   sources: SourcesChecklist | null,
   value: ChecklistItemValue | null | undefined,
   hasGarant: boolean,
+  produitCode: string | null,
 ): EtatLigneChecklist {
+  const pilote = estProduitPilote(produitCode);
   const auto = (fait: boolean, oui: string, non: string): EtatLigneChecklist => ({
     etat: fait ? 'FAIT' : 'A_FAIRE',
     libelle: fait ? oui : non,
     automatique: true,
   });
-  switch (item.id) {
+  switch (pilote ? item.id : '') {
+    case 'resume_executif_pdf': {
+      const r = sources?.resume ?? null;
+      const date = r?.signeAt ? new Date(r.signeAt).toLocaleDateString('fr-FR') : '';
+      if (r?.etat === 'SIGNE') return auto(true, `Signé le ${date}`, '');
+      return auto(false, '', r?.etat === 'BROUILLON' ? 'Brouillon' : r?.etat === 'A_RESIGNER' ? 'À re-signer' : 'À rédiger');
+    }
     case 'formulaire_demande_credit':
       return auto(true, 'Rempli à la réception', '');
     case 'acte_engagement_agent': {
@@ -809,7 +839,7 @@ export function etatLigneChecklist(
     libelle: etat === 'RECUE' ? 'Reçu' : etat === 'DISPENSEE' ? 'Dispensé' : 'Non fourni',
     // La pièce d'identité vient de la réception : rien à téléverser une fois reçue ;
     // sinon (dossiers anciens) l'agent peut encore l'ajouter.
-    automatique: item.id === 'piece_identite' && etat === 'RECUE',
+    automatique: pilote && item.id === 'piece_identite' && etat === 'RECUE',
   };
 }
 

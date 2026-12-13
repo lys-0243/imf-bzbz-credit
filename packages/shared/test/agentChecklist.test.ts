@@ -5,6 +5,7 @@ import {
   etatLigneChecklist,
   fichesAnalyseManquantes,
   issuesChecklistPourScore,
+  libelleLigneChecklist,
   validateAgentChecklist,
   type SourcesChecklist,
 } from '../dist/index.js';
@@ -21,12 +22,13 @@ const sources = (over: Partial<SourcesChecklist> = {}): SourcesChecklist => ({
   acteSigneAt: null,
   fichesRemplies: [],
   preComiteComplet: false,
+  resume: null,
   ...over,
 });
 
 describe('etatLigneChecklist', () => {
   test('formulaire de demande : rempli à la réception, même sans sources', () => {
-    const e = etatLigneChecklist(item('formulaire_demande_credit'), new Set(), null, null, true);
+    const e = etatLigneChecklist(item('formulaire_demande_credit'), new Set(), null, null, true, 'AGR');
     assert.deepEqual(e, { etat: 'FAIT', libelle: 'Rempli à la réception', automatique: true });
   });
 
@@ -37,14 +39,15 @@ describe('etatLigneChecklist', () => {
       sources({ acteSigneAt: '2026-12-12T10:00:00Z' }),
       null,
       true,
+      'AGR',
     );
     assert.deepEqual(signe, { etat: 'FAIT', libelle: 'Signé le 12/12/2026', automatique: true });
-    const non = etatLigneChecklist(item('acte_engagement_agent'), new Set(), sources(), null, true);
+    const non = etatLigneChecklist(item('acte_engagement_agent'), new Set(), sources(), null, true, 'AGR');
     assert.deepEqual(non, { etat: 'A_FAIRE', libelle: 'Non signé', automatique: true });
   });
 
   test('fiches d’analyse : toutes, une manquante, sans garant', () => {
-    const ok = etatLigneChecklist(item('fiche_analyse'), new Set(), sources({ fichesRemplies: TOUTES }), null, true);
+    const ok = etatLigneChecklist(item('fiche_analyse'), new Set(), sources({ fichesRemplies: TOUTES }), null, true, 'AGR');
     assert.deepEqual(ok, { etat: 'FAIT', libelle: 'Fiches remplies', automatique: true });
     const sansCf4 = etatLigneChecklist(
       item('fiche_analyse'),
@@ -52,6 +55,7 @@ describe('etatLigneChecklist', () => {
       sources({ fichesRemplies: TOUTES.filter((c) => c !== 'CF4') }),
       null,
       true,
+      'AGR',
     );
     assert.deepEqual(sansCf4, { etat: 'A_FAIRE', libelle: 'Il manque : CF4', automatique: true });
     const sansGarant = etatLigneChecklist(
@@ -60,6 +64,7 @@ describe('etatLigneChecklist', () => {
       sources({ fichesRemplies: ['CF1', 'CF2', 'CF3', 'CF5_1_DEMANDEUR', 'CF6_1'] }),
       null,
       false,
+      'AGR',
     );
     assert.equal(sansGarant.etat, 'FAIT');
   });
@@ -71,6 +76,7 @@ describe('etatLigneChecklist', () => {
       sources({ preComiteComplet: true }),
       null,
       true,
+      'AGR',
     );
     assert.deepEqual(e, { etat: 'FAIT', libelle: 'Remplie', automatique: true });
   });
@@ -82,19 +88,20 @@ describe('etatLigneChecklist', () => {
       sources(),
       null,
       true,
+      'AGR',
     );
     assert.deepEqual(ok, { etat: 'FAIT', libelle: 'Fourni', automatique: true });
-    const un = etatLigneChecklist(item('plan_de_route'), new Set(['plan_de_route']), sources(), null, true);
+    const un = etatLigneChecklist(item('plan_de_route'), new Set(['plan_de_route']), sources(), null, true, 'AGR');
     assert.equal(un.etat, 'A_FAIRE');
   });
 
   test('lettre de demande : pièce ordinaire', () => {
-    const e = etatLigneChecklist(item('lettre_demande_pret'), new Set(), sources(), null, true);
+    const e = etatLigneChecklist(item('lettre_demande_pret'), new Set(), sources(), null, true, 'AGR');
     assert.deepEqual(e, { etat: 'NON_FOURNIE', libelle: 'Non fourni', automatique: false });
   });
 
   test('sans sources, une ligne automatique est à faire', () => {
-    const e = etatLigneChecklist(item('acte_engagement_agent'), new Set(), null, null, true);
+    const e = etatLigneChecklist(item('acte_engagement_agent'), new Set(), null, null, true, 'AGR');
     assert.equal(e.etat, 'A_FAIRE');
   });
 });
@@ -107,11 +114,11 @@ test('fichesAnalyseManquantes', () => {
 describe('validateAgentChecklist : lettre de demande bloquante', () => {
   const answers = { flags: { hasGarant: true }, values: {} };
   test('sans lettre → pièce manquante', () => {
-    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'résumé');
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'résumé', { produitCode: 'AGR' });
     assert.ok(issues.some((i) => i.itemId === 'lettre_demande_pret' && i.reason === 'Pièce manquante'));
   });
   test('avec lettre → pas d’issue pour elle', () => {
-    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(['lettre_demande_pret']), 'résumé');
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(['lettre_demande_pret']), 'résumé', { produitCode: 'AGR' });
     assert.ok(!issues.some((i) => i.itemId === 'lettre_demande_pret'));
   });
 });
@@ -130,5 +137,51 @@ describe('lettre de demande : Dare-Dare et score', () => {
     const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), '');
     const pourScore = issuesChecklistPourScore(issues);
     assert.ok(!pourScore.some((i) => i.itemId === 'lettre_demande_pret' || i.itemId === 'resume_executif'));
+  });
+});
+
+describe('produit pilote AGR uniquement', () => {
+  const answers = { flags: { hasGarant: true }, values: {} };
+  test('hors AGR : pas de ligne automatique', () => {
+    const e = etatLigneChecklist(item('formulaire_demande_credit'), new Set(), null, null, true, 'SALAIRE');
+    assert.equal(e.automatique, false);
+    const p = etatLigneChecklist(item('piece_identite'), new Set(['piece_identite']), null, null, true, 'SALAIRE');
+    assert.equal(p.automatique, false);
+  });
+  test('hors AGR : lettre non exigée', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'x', { produitCode: 'SALAIRE' });
+    assert.ok(!issues.some((i) => i.itemId === 'lettre_demande_pret'));
+  });
+});
+
+describe('résumé exécutif dans la checklist AGR', () => {
+  const answers = { flags: { hasGarant: true }, values: {} };
+  const avecResume = (resume: SourcesChecklist['resume']) => sources({ resume });
+  test('états de la ligne', () => {
+    const it = item('resume_executif_pdf');
+    assert.deepEqual(etatLigneChecklist(it, new Set(), avecResume(null), null, true, 'AGR'), {
+      etat: 'A_FAIRE', libelle: 'À rédiger', automatique: true,
+    });
+    assert.equal(etatLigneChecklist(it, new Set(), avecResume({ etat: 'BROUILLON', signeAt: null }), null, true, 'AGR').libelle, 'Brouillon');
+    assert.deepEqual(
+      etatLigneChecklist(it, new Set(), avecResume({ etat: 'SIGNE', signeAt: '2026-12-13T10:00:00Z' }), null, true, 'AGR'),
+      { etat: 'FAIT', libelle: 'Signé le 13/12/2026', automatique: true },
+    );
+    assert.deepEqual(
+      etatLigneChecklist(it, new Set(), avecResume({ etat: 'A_RESIGNER', signeAt: '2026-12-13T10:00:00Z' }), null, true, 'AGR'),
+      { etat: 'A_FAIRE', libelle: 'À re-signer', automatique: true },
+    );
+  });
+  test('libellé de la ligne', () => {
+    assert.equal(libelleLigneChecklist(item('resume_executif_pdf'), 'AGR'), 'Résumé exécutif du crédit');
+    assert.equal(libelleLigneChecklist(item('resume_executif_pdf'), 'SALAIRE'), item('resume_executif_pdf').label);
+  });
+  test('envoi : résumé signé exigé pour AGR', () => {
+    const brouillon = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'texte', { produitCode: 'AGR', resume: 'BROUILLON' });
+    assert.ok(brouillon.some((i) => i.itemId === 'resume_executif' && i.reason === 'Résumé exécutif non signé'));
+    const signe = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), '', { produitCode: 'AGR', resume: 'SIGNE' });
+    assert.ok(!signe.some((i) => i.itemId === 'resume_executif'));
+    const salaire = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), '', { produitCode: 'SALAIRE' });
+    assert.ok(salaire.some((i) => i.itemId === 'resume_executif' && i.reason === 'Texte obligatoire'));
   });
 });
