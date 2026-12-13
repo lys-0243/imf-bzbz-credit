@@ -1075,4 +1075,5 @@ export * from './assistant';
 export * from './manuels';
 export * from './apiLocale';
 export * from './releveCbs';
+export * from './rendezVous';
 export * from './telephone';
