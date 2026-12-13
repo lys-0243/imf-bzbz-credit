@@ -26,6 +26,8 @@ export type ChecklistItemDef = {
   /** Piece.kind when input is upload */
   kind?: string;
   required?: boolean;
+  /** Pièce sans laquelle l'agent ne peut pas envoyer le dossier. */
+  bloquant?: boolean;
   when?: ChecklistWhen;
 };
 
@@ -201,6 +203,7 @@ export const AGENT_CHECKLIST_CATALOG: ChecklistItemDef[] = [
     input: 'upload',
     kind: 'lettre_demande_pret',
     required: true,
+    bloquant: true,
   },
   {
     id: 'formulaire_demande_credit',
@@ -658,8 +661,14 @@ export function validateAgentChecklist(
     const val = answers.values?.[item.id];
 
     // Les pièces ne sont pas obligatoires : leur état (reçue / dispensée / non fournie)
-    // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score.
-    if (item.input === 'upload') continue;
+    // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score,
+    // sauf celles marquées `bloquant` (lettre de demande).
+    if (item.input === 'upload') {
+      if (item.bloquant && !uploadedKinds.has(item.kind ?? item.id)) {
+        issues.push({ itemId: item.id, label: item.label, reason: 'Pièce manquante' });
+      }
+      continue;
+    }
     if (item.input === 'boolean') {
       if (val?.booleanValue === undefined || val?.booleanValue === null) {
         issues.push({
@@ -713,3 +722,89 @@ export const CHECKLIST_CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   CLIENT: 'Documents client',
   GARANT: 'Éléments du garant / caution',
 };
+
+/** Ce que l'application sait déjà du dossier, pour cocher seules certaines lignes. */
+export type SourcesChecklist = {
+  /** Signature (ISO) de l'acte d'engagement de l'agent actuel, non retiré. */
+  acteSigneAt: string | null;
+  /** Fiches enregistrées : 'CF1' (enrichissement agent complet), 'CF2', et codes de formulaires. */
+  fichesRemplies: string[];
+  preComiteComplet: boolean;
+};
+
+export type EtatLigneChecklist = {
+  etat: EtatPieceChecklist | 'FAIT' | 'A_FAIRE';
+  libelle: string;
+  /** Ligne cochée d'après les données du dossier : pas de téléversement ni de dispense. */
+  automatique: boolean;
+};
+
+export const LIGNES_CHECKLIST_AUTOMATIQUES: readonly string[] = [
+  'piece_identite',
+  'formulaire_demande_credit',
+  'acte_engagement_agent',
+  'fiche_analyse',
+  'fiche_visite_pre_comite',
+  'plan_de_route',
+];
+
+/** Fiches d'analyse attendues de l'agent (CF1 à CF6.1) : code → libellé court. */
+const FICHES_ANALYSE: { code: string; libelle: string; garant?: boolean }[] = [
+  { code: 'CF1', libelle: 'CF1' },
+  { code: 'CF2', libelle: 'CF2' },
+  { code: 'CF3', libelle: 'CF3' },
+  { code: 'CF4', libelle: 'CF4', garant: true },
+  { code: 'CF5_1_DEMANDEUR', libelle: 'CF5.1' },
+  { code: 'CF5_1_GARANT', libelle: 'CF5.2', garant: true },
+  { code: 'CF6_1', libelle: 'CF6.1' },
+];
+
+/** Libellés courts des fiches d'analyse encore manquantes. */
+export function fichesAnalyseManquantes(remplies: string[], hasGarant: boolean): string[] {
+  const faites = new Set(remplies);
+  return FICHES_ANALYSE.filter((f) => (hasGarant || !f.garant) && !faites.has(f.code)).map((f) => f.libelle);
+}
+
+/** État affiché d'une ligne de la checklist : pièce téléversée, ou déduit des données du dossier. */
+export function etatLigneChecklist(
+  item: ChecklistItemDef,
+  kindsRecus: Set<string>,
+  sources: SourcesChecklist | null,
+  value: ChecklistItemValue | null | undefined,
+  hasGarant: boolean,
+): EtatLigneChecklist {
+  const auto = (fait: boolean, oui: string, non: string): EtatLigneChecklist => ({
+    etat: fait ? 'FAIT' : 'A_FAIRE',
+    libelle: fait ? oui : non,
+    automatique: true,
+  });
+  switch (item.id) {
+    case 'formulaire_demande_credit':
+      return auto(true, 'Rempli à la réception', '');
+    case 'acte_engagement_agent': {
+      const signe = sources?.acteSigneAt ?? null;
+      return auto(Boolean(signe), signe ? `Signé le ${new Date(signe).toLocaleDateString('fr-FR')}` : '', 'Non signé');
+    }
+    case 'fiche_analyse': {
+      if (!sources) return auto(false, '', 'À remplir');
+      const manquantes = fichesAnalyseManquantes(sources.fichesRemplies, hasGarant);
+      return auto(manquantes.length === 0, 'Fiches remplies', `Il manque : ${manquantes.join(', ')}`);
+    }
+    case 'fiche_visite_pre_comite':
+      return auto(Boolean(sources?.preComiteComplet), 'Remplie', 'À remplir');
+    case 'plan_de_route':
+      return auto(
+        kindsRecus.has('plan_de_route') && kindsRecus.has('plan_de_route_domicile'),
+        'Fourni',
+        'À fournir',
+      );
+  }
+  const etat = etatPieceChecklist(kindsRecus.has(item.kind ?? item.id), value);
+  return {
+    etat,
+    libelle: etat === 'RECUE' ? 'Reçu' : etat === 'DISPENSEE' ? 'Dispensé' : 'Non fourni',
+    // La pièce d'identité vient de la réception : rien à téléverser une fois reçue ;
+    // sinon (dossiers anciens) l'agent peut encore l'ajouter.
+    automatique: item.id === 'piece_identite' && etat === 'RECUE',
+  };
+}

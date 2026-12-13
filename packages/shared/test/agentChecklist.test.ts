@@ -1,0 +1,116 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AGENT_CHECKLIST_CATALOG,
+  etatLigneChecklist,
+  fichesAnalyseManquantes,
+  validateAgentChecklist,
+  type SourcesChecklist,
+} from '../dist/index.js';
+
+const item = (id: string) => {
+  const it = AGENT_CHECKLIST_CATALOG.find((i) => i.id === id);
+  assert.ok(it, id);
+  return it;
+};
+
+const TOUTES = ['CF1', 'CF2', 'CF3', 'CF4', 'CF5_1_DEMANDEUR', 'CF5_1_GARANT', 'CF6_1'];
+
+const sources = (over: Partial<SourcesChecklist> = {}): SourcesChecklist => ({
+  acteSigneAt: null,
+  fichesRemplies: [],
+  preComiteComplet: false,
+  ...over,
+});
+
+describe('etatLigneChecklist', () => {
+  test('formulaire de demande : rempli à la réception, même sans sources', () => {
+    const e = etatLigneChecklist(item('formulaire_demande_credit'), new Set(), null, null, true);
+    assert.deepEqual(e, { etat: 'FAIT', libelle: 'Rempli à la réception', automatique: true });
+  });
+
+  test('acte d’engagement signé ou non', () => {
+    const signe = etatLigneChecklist(
+      item('acte_engagement_agent'),
+      new Set(),
+      sources({ acteSigneAt: '2026-12-12T10:00:00Z' }),
+      null,
+      true,
+    );
+    assert.deepEqual(signe, { etat: 'FAIT', libelle: 'Signé le 12/12/2026', automatique: true });
+    const non = etatLigneChecklist(item('acte_engagement_agent'), new Set(), sources(), null, true);
+    assert.deepEqual(non, { etat: 'A_FAIRE', libelle: 'Non signé', automatique: true });
+  });
+
+  test('fiches d’analyse : toutes, une manquante, sans garant', () => {
+    const ok = etatLigneChecklist(item('fiche_analyse'), new Set(), sources({ fichesRemplies: TOUTES }), null, true);
+    assert.deepEqual(ok, { etat: 'FAIT', libelle: 'Fiches remplies', automatique: true });
+    const sansCf4 = etatLigneChecklist(
+      item('fiche_analyse'),
+      new Set(),
+      sources({ fichesRemplies: TOUTES.filter((c) => c !== 'CF4') }),
+      null,
+      true,
+    );
+    assert.deepEqual(sansCf4, { etat: 'A_FAIRE', libelle: 'Il manque : CF4', automatique: true });
+    const sansGarant = etatLigneChecklist(
+      item('fiche_analyse'),
+      new Set(),
+      sources({ fichesRemplies: ['CF1', 'CF2', 'CF3', 'CF5_1_DEMANDEUR', 'CF6_1'] }),
+      null,
+      false,
+    );
+    assert.equal(sansGarant.etat, 'FAIT');
+  });
+
+  test('fiche pré-comité complète', () => {
+    const e = etatLigneChecklist(
+      item('fiche_visite_pre_comite'),
+      new Set(),
+      sources({ preComiteComplet: true }),
+      null,
+      true,
+    );
+    assert.deepEqual(e, { etat: 'FAIT', libelle: 'Remplie', automatique: true });
+  });
+
+  test('plan de route : activité et domicile', () => {
+    const ok = etatLigneChecklist(
+      item('plan_de_route'),
+      new Set(['plan_de_route', 'plan_de_route_domicile']),
+      sources(),
+      null,
+      true,
+    );
+    assert.deepEqual(ok, { etat: 'FAIT', libelle: 'Fourni', automatique: true });
+    const un = etatLigneChecklist(item('plan_de_route'), new Set(['plan_de_route']), sources(), null, true);
+    assert.equal(un.etat, 'A_FAIRE');
+  });
+
+  test('lettre de demande : pièce ordinaire', () => {
+    const e = etatLigneChecklist(item('lettre_demande_pret'), new Set(), sources(), null, true);
+    assert.deepEqual(e, { etat: 'NON_FOURNIE', libelle: 'Non fourni', automatique: false });
+  });
+
+  test('sans sources, une ligne automatique est à faire', () => {
+    const e = etatLigneChecklist(item('acte_engagement_agent'), new Set(), null, null, true);
+    assert.equal(e.etat, 'A_FAIRE');
+  });
+});
+
+test('fichesAnalyseManquantes', () => {
+  assert.deepEqual(fichesAnalyseManquantes([], false), ['CF1', 'CF2', 'CF3', 'CF5.1', 'CF6.1']);
+  assert.deepEqual(fichesAnalyseManquantes(['CF1', 'CF2', 'CF3', 'CF5_1_DEMANDEUR', 'CF6_1'], true), ['CF4', 'CF5.2']);
+});
+
+describe('validateAgentChecklist : lettre de demande bloquante', () => {
+  const answers = { flags: { hasGarant: true }, values: {} };
+  test('sans lettre → pièce manquante', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'résumé');
+    assert.ok(issues.some((i) => i.itemId === 'lettre_demande_pret' && i.reason === 'Pièce manquante'));
+  });
+  test('avec lettre → pas d’issue pour elle', () => {
+    const issues = validateAgentChecklist('ACTIVITE', {}, answers, new Set(['lettre_demande_pret']), 'résumé');
+    assert.ok(!issues.some((i) => i.itemId === 'lettre_demande_pret'));
+  });
+});
