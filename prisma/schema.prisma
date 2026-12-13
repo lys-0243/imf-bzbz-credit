@@ -281,6 +281,8 @@ model VisiteTerrain {
   checklistJson  Json?
   analyseCf2Json Json?
   rapportTexte   String?
+  /// Résumé exécutif structuré (crédit AGR) : paragraphes, champs manuels, signature.
+  resumeExecutifJson Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

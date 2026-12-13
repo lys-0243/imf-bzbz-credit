@@ -27,6 +27,7 @@ import {
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { sourcesChecklist } from './sources-checklist';
+import { ResumeExecutifService } from '../terrain/resume-executif.service';
 import { AuditService } from '../audit/audit.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -57,6 +58,7 @@ export class DossiersService {
     private readonly documents: DocumentsService,
     private readonly terrain: TerrainService,
     private readonly parametres: ParametresService,
+    private readonly resumeExecutif: ResumeExecutifService,
   ) {}
 
   async list(user: AuthUser) {
@@ -133,16 +135,23 @@ export class DossiersService {
       conformiteId: d.conformiteId,
     };
     const montant = montantSouhaiteFromPayload((d.payload ?? {}) as Record<string, any>);
+    const resumeExecutif = await this.resumeExecutif.etat(d.id);
     return {
       ...rest,
-      sourcesChecklist: sourcesChecklist({
-        agentId: d.agentId,
-        famille: d.produit.famille,
-        payload: d.payload,
-        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
-        formulaires,
-        actes: actesEngagement,
-      }),
+      resumeExecutif,
+      sourcesChecklist: {
+        ...sourcesChecklist({
+          agentId: d.agentId,
+          famille: d.produit.famille,
+          payload: d.payload,
+          analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          formulaires,
+          actes: actesEngagement,
+        }),
+        resume: resumeExecutif
+          ? { etat: resumeExecutif.etat, signeAt: resumeExecutif.data?.signature?.signeAt ?? null }
+          : null,
+      },
       transitions: d.transitions.map((t) => {
         const a = acteurs.find((x) => x.id === t.actorId);
         return {

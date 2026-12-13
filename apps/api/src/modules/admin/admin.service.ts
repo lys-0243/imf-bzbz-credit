@@ -20,6 +20,7 @@ import {
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { sourcesChecklist } from '../dossiers/sources-checklist';
+import { ResumeExecutifService } from '../terrain/resume-executif.service';
 import { AuditService } from '../audit/audit.service';
 
 const USER_SELECT = {
@@ -38,6 +39,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly resumeExecutif: ResumeExecutifService,
   ) {}
 
   async overview() {
@@ -202,16 +204,23 @@ export class AdminService {
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
     const { formulaires, actesEngagement, ...dossier } = d;
+    const resumeExecutif = await this.resumeExecutif.etat(d.id);
     return {
       ...dossier,
-      sourcesChecklist: sourcesChecklist({
-        agentId: d.agentId,
-        famille: d.produit.famille,
-        payload: d.payload,
-        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
-        formulaires,
-        actes: actesEngagement,
-      }),
+      resumeExecutif,
+      sourcesChecklist: {
+        ...sourcesChecklist({
+          agentId: d.agentId,
+          famille: d.produit.famille,
+          payload: d.payload,
+          analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          formulaires,
+          actes: actesEngagement,
+        }),
+        resume: resumeExecutif
+          ? { etat: resumeExecutif.etat, signeAt: resumeExecutif.data?.signature?.signeAt ?? null }
+          : null,
+      },
       type: d.produit.code,
       etatLabel: DOSSIER_ETAT_LABELS[d.etat],
       editable: false,

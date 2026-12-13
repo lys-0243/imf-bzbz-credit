@@ -10,7 +10,6 @@ import { DossierEtat, Prisma, Role } from '@prisma/client';
 import {
   ChecklistAnswers,
   DOSSIER_ETAT_LABELS,
-  PRONOSTIC_RECOMMANDATION_LABELS,
   clientFieldsFromPayload,
   decisionDiverge,
   getApplicableChecklistItems,
@@ -21,14 +20,13 @@ import {
   montantSouhaiteFromPayload,
   normalizeCf2Analyse,
   parseAgentEnrichment,
+  estProduitPilote,
   usesAnalyseAgrPack,
   validateAgentChecklist,
   validateAgentEnrichmentComplete,
   type AgentActiviteEnrichment,
   type AgentSalaireEnrichment,
   type Cf2Analyse,
-  type DossierFacts,
-  type EvaluationProposition,
   type FamilleProduit,
   type PronosticAvis,
   type PronosticRecommandation,
@@ -42,6 +40,7 @@ import { LLM_PROVIDER, type LlmProvider } from '../llm/llm.provider';
 import { redactPii } from '../llm/redact-pii';
 import { ScoringService } from '../scoring/scoring.service';
 import { WorkflowService } from '../workflow/workflow.service';
+import { ResumeExecutifService } from './resume-executif.service';
 
 type AuthUser = {
   id: string;
@@ -66,6 +65,7 @@ export class TerrainService {
     private readonly audit: AuditService,
     private readonly scoring: ScoringService,
     @Inject(LLM_PROVIDER) private readonly llm: LlmProvider,
+    private readonly resumeExecutif: ResumeExecutifService,
   ) {}
 
   private assertAgentOwns(
@@ -175,16 +175,23 @@ export class TerrainService {
     );
 
     const { formulaires, actesEngagement, ...dossier } = d;
+    const resumeExecutif = await this.resumeExecutif.etat(d.id);
     return {
       ...dossier,
-      sourcesChecklist: sourcesChecklist({
-        agentId: d.agentId,
-        famille: d.produit.famille,
-        payload: d.payload,
-        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
-        formulaires,
-        actes: actesEngagement,
-      }),
+      resumeExecutif,
+      sourcesChecklist: {
+        ...sourcesChecklist({
+          agentId: d.agentId,
+          famille: d.produit.famille,
+          payload: d.payload,
+          analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          formulaires,
+          actes: actesEngagement,
+        }),
+        resume: resumeExecutif
+          ? { etat: resumeExecutif.etat, signeAt: resumeExecutif.data?.signature?.signeAt ?? null }
+          : null,
+      },
       type: d.produit.code,
       etatLabel: DOSSIER_ETAT_LABELS[d.etat],
       editable: d.agentValideAt == null,
@@ -328,7 +335,7 @@ export class TerrainService {
         'Les données du dossier ont changé depuis l’avis IA : régénérez-le avant le résumé',
       );
     }
-    const avisIa = this.avisPourResume(courant.pronostic);
+    const avisIa = this.resumeExecutif.avisPourResume(courant.pronostic);
 
     const payload = (d.payload ?? {}) as Record<string, any>;
     const { montantSouhaite, devise } = montantSouhaiteFromPayload(payload);
@@ -361,60 +368,9 @@ export class TerrainService {
       })),
     };
 
-    const recommandation = this.recommandationResume(avisIa);
+    const recommandation = this.resumeExecutif.recommandationResume(avisIa);
     const rapportTexte = await this.buildAiResume(context, recommandation);
     return { rapportTexte, pronosticId: courant.pronostic.id };
-  }
-
-  /** Avis IA (après recalcul par le moteur) tel que repris dans le résumé. */
-  private avisPourResume(p: { avis: unknown; facts: unknown; evaluation: unknown }) {
-    const avis = p.avis as PronosticAvis;
-    const facts = p.facts as DossierFacts;
-    const evaluation = (p.evaluation ?? null) as EvaluationProposition | null;
-    const fmtRatio = (v: number | null, pct: boolean) =>
-      v == null
-        ? 'non calculable'
-        : pct
-          ? `${Math.round(v * 1000) / 10} %`
-          : String(Math.round(v * 100) / 100);
-    return {
-      recommandation: PRONOSTIC_RECOMMANDATION_LABELS[avis.recommandation],
-      refus: avis.recommandation === 'REFUS',
-      montantPropose: avis.montantSuggere,
-      dureeMois: avis.dureeSuggereeMois,
-      devise: facts.demande?.devise ?? null,
-      tauxMensuel: evaluation?.tauxMensuel ?? null,
-      mensualite: evaluation?.mensualite ?? null,
-      capacitePaiement: facts.compteResultat?.capacitePaiement ?? null,
-      ratios: (evaluation?.ratios ?? facts.ratios ?? []).map((r) => ({
-        ratio: r.label,
-        valeur: fmtRatio(r.valeur, r.enPourcentage),
-        norme: r.norme,
-        respecte: r.respecte,
-      })),
-      conditions: avis.conditions,
-      pointsForts: avis.pointsForts,
-      pointsVigilance: avis.pointsVigilance,
-      justification: avis.justification,
-    };
-  }
-
-  /** Paragraphe de recommandation recopié de l'avis IA (jamais rédigé par le LLM). */
-  private recommandationResume(
-    a: ReturnType<TerrainService['avisPourResume']>,
-  ): string {
-    const money = (n: number) =>
-      `${a.devise ? `${a.devise} ` : ''}${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`;
-    const parts = [`Recommandation (avis IA) : ${a.recommandation}`];
-    if (!a.refus && a.montantPropose != null) {
-      let pret = `montant proposé ${money(a.montantPropose)}`;
-      if (a.dureeMois) pret += ` sur ${a.dureeMois} mois`;
-      if (a.mensualite != null) pret += `, mensualité ${money(a.mensualite)}`;
-      parts.push(pret);
-    }
-    let texte = `${parts.join(' — ')}.`;
-    if (a.conditions.length) texte += ` Conditions : ${a.conditions.join(' ; ')}.`;
-    return texte;
   }
 
   private async buildAiResume(
@@ -567,6 +523,36 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
         analyseCf2Json: merged as Prisma.InputJsonValue,
       },
     });
+    return this.getOne(user, id);
+  }
+
+  /** Résumé exécutif AGR : seulement l'agent assigné, pendant la descente. */
+  private async assertResumeModifiable(user: AuthUser, id: string) {
+    await this.ensureAgentTerrain(user, id);
+    const d = await this.prisma.dossier.findUnique({ where: { id }, select: { etat: true, produit: { select: { code: true } } } });
+    if (!d) throw new NotFoundException('Dossier introuvable');
+    if (!estProduitPilote(d.produit.code)) {
+      throw new BadRequestException('Le résumé exécutif structuré concerne le crédit AGR');
+    }
+    if (d.etat !== DossierEtat.DESCENTE) {
+      throw new BadRequestException(`Résumé non modifiable dans l'état ${d.etat}`);
+    }
+  }
+
+  async saveResumeExecutif(
+    user: AuthUser,
+    id: string,
+    body: { manuel?: Record<string, string>; sections?: Record<string, string> },
+  ) {
+    await this.assertResumeModifiable(user, id);
+    await this.resumeExecutif.enregistrer(id, body);
+    return this.getOne(user, id);
+  }
+
+  async signerResumeExecutif(user: AuthUser, id: string, nomSignataire: string) {
+    await this.assertResumeModifiable(user, id);
+    const agent = await this.prisma.user.findUnique({ where: { id: user.id }, select: { displayName: true } });
+    await this.resumeExecutif.signer(id, agent?.displayName ?? '', nomSignataire);
     return this.getOne(user, id);
   }
 
@@ -751,7 +737,10 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
       answers,
       uploadedKinds,
       d.visite.rapportTexte,
-      { produitCode: d.produit.code },
+      {
+        produitCode: d.produit.code,
+        resume: (await this.resumeExecutif.etat(id))?.etat ?? null,
+      },
     );
     if (issues.length) {
       throw new BadRequestException({

@@ -20,7 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { IsDateString, IsObject, IsString } from 'class-validator';
+import { IsDateString, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { ChecklistAnswers, Cf2Analyse } from '@imf/shared';
 import { CurrentUser } from '../identity/current-user.decorator';
 import { JwtAuthGuard } from '../identity/jwt-auth.guard';
@@ -56,6 +56,25 @@ class Cf2Dto {
   })
   @IsObject()
   analyse!: Partial<Cf2Analyse>;
+}
+
+class ResumeExecutifDto {
+  @ApiProperty({ required: false, example: { codeClient: 'BBA0118724', soldeUsd: '233,95', soldeCdf: '50 000' } })
+  @IsOptional()
+  @IsObject()
+  manuel?: Record<string, string>;
+
+  @ApiProperty({ required: false, example: { presentation: 'Le client est commerçant depuis 10 ans.' } })
+  @IsOptional()
+  @IsObject()
+  sections?: Record<string, string>;
+}
+
+class SignerResumeDto {
+  @ApiProperty({ example: 'Nadine Ilunga', description: 'Nom complet de l’agent, tapé comme signature' })
+  @IsString()
+  @MaxLength(200)
+  nomSignataire!: string;
 }
 
 class RapportDto {
@@ -262,6 +281,36 @@ export class TerrainController {
     @Body() dto: RapportDto,
   ) {
     return this.terrain.saveRapport(user, id, dto.rapportTexte);
+  }
+
+  @Put('agent/dossiers/:id/resume-executif')
+  @Roles(Role.AGENT)
+  @ApiOperation({
+    summary: 'Enregistrer le résumé exécutif (crédit AGR)',
+    description: 'Paragraphes et champs manuels (code client, soldes). Toute modification retire la signature.',
+  })
+  @ApiParam({ name: 'id', description: 'ID du dossier' })
+  saveResumeExecutif(
+    @CurrentUser() user: { id: string; role: Role },
+    @Param('id') id: string,
+    @Body() dto: ResumeExecutifDto,
+  ) {
+    return this.terrain.saveResumeExecutif(user, id, dto);
+  }
+
+  @Post('agent/dossiers/:id/resume-executif/signer')
+  @Roles(Role.AGENT)
+  @ApiOperation({
+    summary: 'Signer le résumé exécutif (crédit AGR)',
+    description: 'Signature par le nom complet de l’agent. 409 si l’avis IA n’est pas à jour.',
+  })
+  @ApiParam({ name: 'id', description: 'ID du dossier' })
+  signerResumeExecutif(
+    @CurrentUser() user: { id: string; role: Role },
+    @Param('id') id: string,
+    @Body() dto: SignerResumeDto,
+  ) {
+    return this.terrain.signerResumeExecutif(user, id, dto.nomSignataire);
   }
 
   @Post('agent/dossiers/:id/rapport/generate')
