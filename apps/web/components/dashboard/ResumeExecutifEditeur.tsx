@@ -12,7 +12,7 @@ import {
   type ResumeExecutifData,
   type SectionResume,
 } from '@imf/shared';
-import { ApiError, apiFetch } from '../../lib/api';
+import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { useConfirm } from '../ConfirmDialog';
 import { useToast } from '../Toast';
@@ -293,6 +293,80 @@ function FenetreSignature<T>({
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Résumé exécutif AGR en lecture seule (analyste, conformité, comité, admin) :
+ * version signée, avec impression et export Word.
+ */
+export function ResumeExecutifLecture({ dossierId, reference, vue }: { dossierId: string; reference: string; vue: ResumeExecutifVue }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const signature = vue.data?.signature ?? null;
+  const html = vue.data && signature ? resumeExecutifHtml(vue.data, signature.chiffres) : null;
+
+  function imprimer() {
+    if (!html) return;
+    const w = window.open('', '_blank');
+    if (!w) {
+      toast.error('Autorisez les fenêtres pour imprimer le résumé.');
+      return;
+    }
+    w.document.write(
+      `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Résumé exécutif — ${reference.replace(/[<>&]/g, '')}</title></head><body style="max-width:780px;margin:24px auto;font-family:system-ui,sans-serif">${html}</body></html>`,
+    );
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
+  async function exporterWord() {
+    setBusy(true);
+    try {
+      const token = getToken();
+      const res = await fetch(`${getApiUrl()}/instruction/dossiers/${dossierId}/resume-executif/docx`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new ApiError(res.status, await res.text());
+      const lien = document.createElement('a');
+      lien.href = URL.createObjectURL(await res.blob());
+      lien.download = `Resume_executif_${reference}.docx`;
+      lien.click();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 60_000);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Export Word impossible');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.detailTableBlock}>
+      <div className={styles.cf2TableHeader}>
+        <h3 className={styles.detailTableTitle}>Résumé exécutif du crédit</h3>
+        <BadgeEtatResume vue={vue} />
+      </div>
+      {html ? (
+        <>
+          <div className={styles.descenteResumeActions}>
+            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={imprimer}>
+              Imprimer / PDF
+            </button>
+            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => void exporterWord()} disabled={busy}>
+              {busy ? 'Export…' : 'Exporter en Word (.docx)'}
+            </button>
+          </div>
+          {vue.etat === 'A_RESIGNER' ? (
+            <p className={styles.msgErr}>Le dossier a changé depuis la signature : la version ci-dessous est celle signée par l’agent.</p>
+          ) : null}
+          {/* HTML produit par resumeExecutifHtml : toutes les valeurs sont échappées. */}
+          <div className={docStyles.docContent} dangerouslySetInnerHTML={{ __html: html }} />
+        </>
+      ) : (
+        <p className={styles.descenteCardHint}>L’agent n’a pas encore signé le résumé exécutif.</p>
+      )}
     </div>
   );
 }

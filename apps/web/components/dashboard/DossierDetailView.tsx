@@ -23,7 +23,7 @@ import {
   dureePretPrecedentLabel,
   pretPrecedentDuPayload,
 } from '@imf/shared';
-import type { ResumeExecutifVue } from './ResumeExecutifEditeur';
+import { ResumeExecutifLecture, type ResumeExecutifVue } from './ResumeExecutifEditeur';
 import { getApiUrl, getToken } from '../../lib/api';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { PiecePreview, type PreviewPiece } from '../documents/PiecePreview';
@@ -995,7 +995,9 @@ export function DossierDetailView({
                   }))
             }
           />
-          {data.visite?.rapportTexte ? (
+          {data.resumeExecutif ? (
+            <ResumeExecutifLecture dossierId={data.id} reference={data.reference} vue={data.resumeExecutif} />
+          ) : data.visite?.rapportTexte ? (
             <FieldsTable
               title="Résumé exécutif agent"
               rows={[

@@ -163,6 +163,22 @@ export class DossiersController {
     return this.documentsEdites.reinitialiser(user, id, doc);
   }
 
+  @Get(':id/resume-executif/docx')
+  @Roles(...TOUS_ROLES)
+  @ApiOperation({ summary: 'Exporter le résumé exécutif signé (crédit AGR) en Word (.docx)' })
+  @ApiParam({ name: 'id', description: 'ID du dossier' })
+  async exportResumeExecutif(
+    @CurrentUser() user: { id: string; role: Role },
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, nomFichier } = await this.documentsEdites.docxResumeExecutif(user, id);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomFichier)}`);
+    res.send(buffer);
+  }
+
   @Get(':id/documents/:doc/docx')
   @Roles(...TOUS_ROLES)
   @ApiOperation({ summary: 'Exporter le document en Word (.docx)' })

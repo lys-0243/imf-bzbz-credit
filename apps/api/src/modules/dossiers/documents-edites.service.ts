@@ -12,6 +12,7 @@ import {
   isDocumentEditable,
   peutEditerDocument,
   type DocumentEditable,
+  resumeExecutifHtml,
   type DossierContexte,
 } from '@imf/shared';
 import HTMLtoDOCX from '@turbodocx/html-to-docx';
@@ -196,9 +197,28 @@ export class DocumentsEditesService {
       where: { dossierId_doc: { dossierId: id, doc } },
     });
     const html = row?.contenuHtml ?? genererDocumentHtml(doc, ctx);
+    const buffer = await this.versWord(html, `${DOCUMENT_EDITABLE_LABELS[doc]} — ${ctx.reference}`, ctx.parametres.institution.raisonSociale);
+    const nom = DOCUMENT_EDITABLE_LABELS[doc].normalize('NFD').replace(/[^\w]+/g, '_');
+    return { buffer, nomFichier: `${nom}_${ctx.reference}.docx` };
+  }
+
+  /** Export Word du résumé exécutif AGR signé (instantané des chiffres à la signature). */
+  async docxResumeExecutif(user: AuthUser, id: string): Promise<{ buffer: Buffer; nomFichier: string }> {
+    const d = await this.dossiers.getOne(user, id);
+    const signature = d.resumeExecutif?.data?.signature;
+    if (!d.resumeExecutif?.data || !signature) {
+      throw new NotFoundException('Aucun résumé exécutif signé pour ce dossier');
+    }
+    const parametres = await this.parametres.get();
+    const html = resumeExecutifHtml(d.resumeExecutif.data, signature.chiffres);
+    const buffer = await this.versWord(html, `Résumé exécutif — ${d.reference}`, parametres.institution.raisonSociale);
+    return { buffer, nomFichier: `Resume_executif_${d.reference}.docx` };
+  }
+
+  private async versWord(html: string, title: string, creator: string): Promise<Buffer> {
     const sortie = await HTMLtoDOCX(`<!DOCTYPE html><html lang="fr"><body>${html}</body></html>`, null, {
-      title: `${DOCUMENT_EDITABLE_LABELS[doc]} — ${ctx.reference}`,
-      creator: ctx.parametres.institution.raisonSociale,
+      title,
+      creator,
       lang: 'fr-FR',
       font: 'Calibri',
       fontSize: 22,
@@ -211,7 +231,6 @@ export class DocumentsEditesService {
         ? Buffer.from(sortie)
         : Buffer.from(await (sortie as Blob).arrayBuffer());
     if (!buffer.length) throw new NotFoundException('Export Word impossible');
-    const nom = DOCUMENT_EDITABLE_LABELS[doc].normalize('NFD').replace(/[^\w]+/g, '_');
-    return { buffer, nomFichier: `${nom}_${ctx.reference}.docx` };
+    return buffer;
   }
 }
