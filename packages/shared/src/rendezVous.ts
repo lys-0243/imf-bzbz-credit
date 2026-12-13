@@ -56,3 +56,10 @@ export function preremplirEligibilite<T extends AgentSalaireEnrichment | AgentAc
   if (!estProduitPilote(produitCode) || !('eligibilite' in enrichment) || payload?.eligibilite) return enrichment;
   return { ...enrichment, eligibilite: { ...ELIGIBILITE_PREREMPLIE } };
 }
+
+/** « 15/12/2026 à 10:00 » (fuseau du lecteur). */
+export function formatRendezVous(iso: string | Date): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+}

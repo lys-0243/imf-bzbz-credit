@@ -6,6 +6,7 @@ import {
   formatMontantDossier,
   type SidebarDossier,
 } from './DashboardShell';
+import { formatRendezVous } from '@imf/shared';
 import { PageError, PageLoading } from './PageState';
 
 export function matchesDossierQuery(d: SidebarDossier, q: string) {
@@ -173,6 +174,9 @@ export function DossierListView({
                   </td>
                   <td>
                     <span className={etatBadgeClass(d.etat)}>{d.etatLabel}</span>
+                    {d.rendezVousVisiteAt && ['AFFECTE', 'DESCENTE'].includes(d.etat) ? (
+                      <span className={styles.rdvListe}>Visite le {formatRendezVous(d.rendezVousVisiteAt)}</span>
+                    ) : null}
                   </td>
                   <td>
                     {lastColumn === 'agent'

@@ -9,10 +9,12 @@ import {
   type ChecklistItemDef,
   type FamilleProduit,
   estProduitPilote,
+  rendezVousRequis,
 } from '@imf/shared';
 import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useToast } from '../Toast';
 import { ActeEngagementSignature } from './ActeEngagementSignature';
+import { RendezVousVisite } from './RendezVousVisite';
 import { AgentEnrichmentForm } from './AgentEnrichmentForm';
 import { Cf2Panel } from './Cf2Panel';
 import { dashStyles as styles } from './DashboardShell';
@@ -479,6 +481,24 @@ export default function AgentDossierPanel({
     return <ActeEngagementSignature id={id} onSigne={() => void retryLoad()} />;
   }
 
+  if (
+    rendezVousRequis({
+      produitCode: data.produit?.code ?? data.type,
+      etat: data.etat,
+      rendezVousVisiteAt: data.rendezVousVisiteAt,
+    })
+  ) {
+    return (
+      <RendezVousVisite
+        data={data}
+        onFixe={(d) => {
+          setData(d);
+          toast.success('Visite fixée : le dossier est ouvert.');
+        }}
+      />
+    );
+  }
+
   const canEdit =
     data.editable &&
     (data.etat === 'AFFECTE' ||
@@ -685,6 +705,7 @@ export default function AgentDossierPanel({
               cf1: (
                 <AgentEnrichmentForm
                   famille={famille}
+                  produitCode={data.produit?.code ?? data.type ?? null}
                   etatCivil={payload.etatCivil}
                   payload={payload}
                   disabled={!canEdit}
@@ -697,6 +718,7 @@ export default function AgentDossierPanel({
               completer: (
                 <AgentEnrichmentForm
                   famille={famille}
+                  produitCode={data.produit?.code ?? data.type ?? null}
                   etatCivil={payload.etatCivil}
                   payload={payload}
                   disabled={!canEdit}
