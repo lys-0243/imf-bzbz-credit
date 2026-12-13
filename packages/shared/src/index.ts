@@ -149,6 +149,8 @@ export const receptionPayloadSchema = z
     numeroPiece: z.string().min(1),
     sexe: z.enum(SEXES),
     telephone: z.string().min(1),
+    /** La réception a confirmé le numéro avec le client (obligatoire à la réception). */
+    telephoneConfirme: z.boolean().optional(),
     email: z.union([z.string().email(), z.literal('')]).optional(),
     etatCivil: z.enum(ETATS_CIVILS),
     adresseDomicile: z.string().min(1),
@@ -194,6 +196,8 @@ export const receptionPayloadSchema = z
           .nullable()
           .optional(),
         checkedAt: z.string().optional(),
+        /** Téléphone connu du CBS (KYC) au moment de la réception. */
+        telephoneCbs: z.string().nullable().optional(),
       })
       .optional(),
   })
@@ -1070,3 +1074,5 @@ export * from './rapportAnalyse';
 export * from './assistant';
 export * from './manuels';
 export * from './apiLocale';
+export * from './releveCbs';
+export * from './telephone';
