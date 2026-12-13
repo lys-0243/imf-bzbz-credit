@@ -185,3 +185,29 @@ describe('résumé exécutif dans la checklist AGR', () => {
     assert.ok(salaire.some((i) => i.itemId === 'resume_executif' && i.reason === 'Texte obligatoire'));
   });
 });
+
+describe('Relevé de compte CBS (AGR)', () => {
+  const answers = { flags: { hasGarant: true }, values: {} };
+  const it = item('releve_compte_3mois');
+  test('ligne automatique AGR : à récupérer, puis relevé CBS daté', () => {
+    const sans = etatLigneChecklist(it, new Set(), sources(), null, true, 'AGR');
+    assert.equal(sans.etat, 'A_FAIRE');
+    assert.equal(sans.libelle, 'À récupérer');
+    assert.equal(sans.automatique, true);
+    const avec = etatLigneChecklist(it, new Set(), sources({ releve: { extraitLe: '2026-12-13T10:00:00Z' } }), null, true, 'AGR');
+    assert.equal(avec.etat, 'FAIT');
+    assert.equal(avec.libelle, 'Relevé CBS du 13/12/2026');
+  });
+  test('hors AGR : pièce à téléverser, comme avant', () => {
+    const l = etatLigneChecklist(it, new Set(), sources({ releve: { extraitLe: '2026-12-13T10:00:00Z' } }), null, true, 'SALAIRE');
+    assert.notEqual(l.automatique, true);
+  });
+  test('envoi AGR refusé sans relevé, accepté avec ; hors AGR sans effet', () => {
+    const sans = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'r', { produitCode: 'AGR' });
+    assert.ok(sans.some((i) => i.itemId === 'releve_compte_3mois' && i.reason === 'Relevé CBS non récupéré'));
+    const avec = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'r', { produitCode: 'AGR', releve: true });
+    assert.ok(!avec.some((i) => i.itemId === 'releve_compte_3mois'));
+    const autre = validateAgentChecklist('ACTIVITE', {}, answers, new Set(), 'r', { produitCode: 'SALAIRE' });
+    assert.ok(!autre.some((i) => i.itemId === 'releve_compte_3mois'));
+  });
+});

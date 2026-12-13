@@ -651,7 +651,7 @@ export function validateAgentChecklist(
   answers: ChecklistAnswers,
   uploadedKinds: Set<string>,
   rapportTexte?: string | null,
-  options: { produitCode?: string | null; resume?: EtatResumeExecutif | null } = {},
+  options: { produitCode?: string | null; resume?: EtatResumeExecutif | null; releve?: boolean } = {},
 ): ChecklistValidationIssue[] {
   const flags = answers.flags ?? {};
   // Pièces bloquantes et résumé signé : produit pilote (AGR) seulement.
@@ -667,6 +667,11 @@ export function validateAgentChecklist(
     // est informatif (`etatPieceChecklist`) et ne bloque ni la soumission ni le score,
     // sauf celles marquées `bloquant` (lettre de demande).
     if (item.input === 'upload') {
+      // AGR : le relevé de compte vient du core banking (instantané au dossier).
+      if (pilote && item.id === 'releve_compte_3mois') {
+        if (!options.releve) issues.push({ itemId: item.id, label: item.label, reason: 'Relevé CBS non récupéré' });
+        continue;
+      }
       if (item.bloquant && pilote && !uploadedKinds.has(item.kind ?? item.id)) {
         issues.push({ itemId: item.id, label: item.label, reason: 'Pièce manquante' });
       }
@@ -741,6 +746,8 @@ export type SourcesChecklist = {
   preComiteComplet: boolean;
   /** Résumé exécutif structuré (AGR) ; null s'il n'existe pas encore. */
   resume?: { etat: EtatResumeExecutif; signeAt: string | null } | null;
+  /** Relevé de compte CBS enregistré au dossier (AGR) ; null s'il n'a pas été récupéré. */
+  releve?: { extraitLe: string } | null;
 };
 
 /** Produit pilote du circuit : seules ses lignes sont automatiques. */
@@ -772,6 +779,7 @@ export const LIGNES_CHECKLIST_AUTOMATIQUES: readonly string[] = [
   'fiche_visite_pre_comite',
   'plan_de_route',
   'resume_executif_pdf',
+  'releve_compte_3mois',
 ];
 
 /** Fiches d'analyse attendues de l'agent (CF1 à CF6.1) : code → libellé court. */
@@ -812,6 +820,10 @@ export function etatLigneChecklist(
       const date = r?.signeAt ? new Date(r.signeAt).toLocaleDateString('fr-FR') : '';
       if (r?.etat === 'SIGNE') return auto(true, `Signé le ${date}`, '');
       return auto(false, '', r?.etat === 'BROUILLON' ? 'Brouillon' : r?.etat === 'A_RESIGNER' ? 'À re-signer' : 'À rédiger');
+    }
+    case 'releve_compte_3mois': {
+      const r = sources?.releve ?? null;
+      return auto(Boolean(r), r ? `Relevé CBS du ${new Date(r.extraitLe).toLocaleDateString('fr-FR')}` : '', 'À récupérer');
     }
     case 'formulaire_demande_credit':
       return auto(true, 'Rempli à la réception', '');

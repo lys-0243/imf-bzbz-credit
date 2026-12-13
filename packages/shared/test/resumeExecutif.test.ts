@@ -11,6 +11,7 @@ import {
   resumeExecutifHtml,
   texteResumeExecutif,
   texteResumePourIa,
+  type BankingReleve,
   type DossierContexte,
   type ResumeExecutifData,
 } from '../dist/index.js';
@@ -217,5 +218,42 @@ describe('Résumé exécutif — revue finale', () => {
     }
     assert.match(t, /Le client tient un fast food\./);
     assert.match(t, /Garanties/);
+  });
+});
+
+describe('Résumé exécutif — relevé CBS', () => {
+  const releve = (usd: number): BankingReleve => ({
+    numeroCompte: '1002003001',
+    codeClient: 'BBA0118724',
+    intitule: 'NKUABILEKO Guelord',
+    extraitLe: '2026-12-13T10:00:00Z',
+    periode: { du: '2026-09-13', au: '2026-12-13' },
+    soldes: { USD: usd, CDF: 50000 },
+    mouvements: [],
+  });
+  const avec = (r: BankingReleve | null) => chiffresResumeExecutif(contexte(), { cycle: 1, recommandation: 'Avis favorable.', releve: r });
+
+  test('code client et soldes viennent du relevé', () => {
+    const c = avec(releve(233.95));
+    assert.equal(c.codeClient, 'BBA0118724');
+    assert.deepEqual(c.soldes, { USD: 233.95, CDF: 50000 });
+    assert.equal(c.releveExtraitLe, '2026-12-13T10:00:00Z');
+    const html = resumeExecutifHtml(brouillon(), c);
+    assert.match(html, /BBA0118724/);
+    assert.match(html, /233,95 USD/);
+  });
+
+  test('sans relevé : repli sur les champs saisis des anciens résumés', () => {
+    const c = avec(null);
+    assert.equal(c.codeClient, null);
+    const html = resumeExecutifHtml(brouillon({ manuel: { codeClient: 'ANCIEN01', soldeUsd: '', soldeCdf: '' } }), c);
+    assert.match(html, /ANCIEN01/);
+  });
+
+  test('relevé actualisé après signature → à re-signer', () => {
+    const c1 = avec(releve(100));
+    const signe = { ...brouillon(), signature: { nomSignataire: 'P K', signeAt: '2026-12-13T10:00:00Z', pronosticId: 'p1', chiffres: c1 } };
+    assert.equal(etatResumeExecutif(signe, { chiffres: c1, pronosticId: 'p1', pronosticAJour: true }), 'SIGNE');
+    assert.equal(etatResumeExecutif(signe, { chiffres: avec(releve(900)), pronosticId: 'p1', pronosticAJour: true }), 'A_RESIGNER');
   });
 });

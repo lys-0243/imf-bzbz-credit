@@ -3,6 +3,7 @@ import { computeCompteResultat } from './cf2Analyse';
 import { GARANTIE_TYPES, type GarantieType } from './cf5Garanties';
 import { demandeInitiale, identiteDemandeur, totauxGaranties, type DossierContexte } from './dossierSynthese';
 import { docDate, esc } from './documentsHtml';
+import type { BankingReleve } from './releveCbs';
 
 /**
  * Résumé exécutif de la demande de crédit AGR (format IMF) : les chiffres sont
@@ -40,6 +41,10 @@ export type ChiffresResume = {
     depensesPrivees: number;
     capacitePaiement: number;
   } | null;
+  /** Code client et soldes du relevé CBS (null sans relevé : champs saisis des anciens résumés). */
+  codeClient?: string | null;
+  soldes?: { USD: number | null; CDF: number | null } | null;
+  releveExtraitLe?: string | null;
   /** Valeurs à 100 % (CF5.1 demandeur + garant). */
   garanties: { stock: number; materielles: number; financieres: number; total: number };
   recommandation: string;
@@ -94,7 +99,7 @@ const TYPES_FINANCIERS: GarantieType[] = ['CDTG'];
 
 export function chiffresResumeExecutif(
   ctx: DossierContexte,
-  opts: { cycle: number; recommandation: string },
+  opts: { cycle: number; recommandation: string; releve?: BankingReleve | null },
 ): ChiffresResume {
   const demande = demandeInitiale(ctx);
   const identite = identiteDemandeur(ctx.payload ?? {});
@@ -106,6 +111,9 @@ export function chiffresResumeExecutif(
   const materielles = somme(GARANTIE_TYPES.filter((k) => !TYPES_STOCK.includes(k) && !TYPES_FINANCIERS.includes(k)));
   return {
     devise: demande.devise,
+    codeClient: opts.releve?.codeClient || null,
+    soldes: opts.releve ? { USD: opts.releve.soldes.USD, CDF: opts.releve.soldes.CDF } : null,
+    releveExtraitLe: opts.releve?.extraitLe ?? null,
     nomClient: identite.nomComplet || ctx.client.fullName,
     typeActivite: demande.business.type || demande.business.secteur,
     montantSollicite: demande.montant,
@@ -169,10 +177,14 @@ const montant = (n: number | null | undefined, devise: string) =>
 function lignesEntete(d: ResumeExecutifData, c: ChiffresResume): [string, string][] {
   const lignes: [string, string][] = [
     ['Noms client', c.nomClient || '—'],
-    ['Code client', d.manuel.codeClient || '—'],
+    ['Code client', c.codeClient || d.manuel.codeClient || '—'],
   ];
-  if (d.manuel.soldeUsd) lignes.push(['Solde en compte USD', `${d.manuel.soldeUsd} USD`]);
-  if (d.manuel.soldeCdf) lignes.push(['Solde en compte CDF', `${d.manuel.soldeCdf} CDF`]);
+  if (c.soldes) {
+    lignes.push(['Solde en compte USD', montant(c.soldes.USD, 'USD')], ['Solde en compte CDF', montant(c.soldes.CDF, 'CDF')]);
+  } else {
+    if (d.manuel.soldeUsd) lignes.push(['Solde en compte USD', `${d.manuel.soldeUsd} USD`]);
+    if (d.manuel.soldeCdf) lignes.push(['Solde en compte CDF', `${d.manuel.soldeCdf} CDF`]);
+  }
   lignes.push(
     ['Type d’activité', c.typeActivite || '—'],
     ['Montant sollicité', montant(c.montantSollicite, c.devise)],
