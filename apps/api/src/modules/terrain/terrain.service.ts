@@ -35,6 +35,7 @@ import {
 } from '@imf/shared';
 import { ZodError } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sourcesChecklist } from '../dossiers/sources-checklist';
 import { AuditService } from '../audit/audit.service';
 import { DocumentsService } from '../documents/documents.service';
 import { LLM_PROVIDER, type LlmProvider } from '../llm/llm.provider';
@@ -149,6 +150,8 @@ export class TerrainService {
         pieces: { orderBy: { createdAt: 'asc' } },
         visite: true,
         transitions: { orderBy: { createdAt: 'asc' } },
+        formulaires: { select: { code: true, data: true } },
+        actesEngagement: { select: { agentId: true, signeAt: true, retireAt: true } },
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
@@ -171,8 +174,17 @@ export class TerrainService {
       'AGENT',
     );
 
+    const { formulaires, actesEngagement, ...dossier } = d;
     return {
-      ...d,
+      ...dossier,
+      sourcesChecklist: sourcesChecklist({
+        agentId: d.agentId,
+        famille: d.produit.famille,
+        payload: d.payload,
+        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+        formulaires,
+        actes: actesEngagement,
+      }),
       type: d.produit.code,
       etatLabel: DOSSIER_ETAT_LABELS[d.etat],
       editable: d.agentValideAt == null,

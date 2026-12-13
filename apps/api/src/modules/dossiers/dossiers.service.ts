@@ -26,6 +26,7 @@ import {
   type FormulaireCode,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sourcesChecklist } from './sources-checklist';
 import { AuditService } from '../audit/audit.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -134,6 +135,14 @@ export class DossiersService {
     const montant = montantSouhaiteFromPayload((d.payload ?? {}) as Record<string, any>);
     return {
       ...rest,
+      sourcesChecklist: sourcesChecklist({
+        agentId: d.agentId,
+        famille: d.produit.famille,
+        payload: d.payload,
+        analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+        formulaires,
+        actes: actesEngagement,
+      }),
       transitions: d.transitions.map((t) => {
         const a = acteurs.find((x) => x.id === t.actorId);
         return {
