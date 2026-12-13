@@ -298,6 +298,17 @@ export class TerrainController {
     return this.terrain.saveResumeExecutif(user, id, dto);
   }
 
+  @Post('agent/dossiers/:id/releve-cbs')
+  @Roles(Role.AGENT)
+  @ApiOperation({
+    summary: 'Récupérer le relevé de compte CBS (crédit AGR)',
+    description: 'Relevé des 3 derniers mois enregistré au dossier ; à refaire pour l’actualiser. 404 si le compte est inconnu du core banking.',
+  })
+  @ApiParam({ name: 'id', description: 'ID du dossier' })
+  recupererReleveCbs(@CurrentUser() user: { id: string; role: Role }, @Param('id') id: string) {
+    return this.terrain.recupererReleveCbs(user, id);
+  }
+
   @Post('agent/dossiers/:id/resume-executif/signer')
   @Roles(Role.AGENT)
   @ApiOperation({

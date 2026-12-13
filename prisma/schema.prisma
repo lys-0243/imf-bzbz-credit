@@ -283,6 +283,8 @@ model VisiteTerrain {
   rapportTexte   String?
   /// Résumé exécutif structuré (crédit AGR) : paragraphes, champs manuels, signature.
   resumeExecutifJson Json?
+  /// Relevé de compte CBS (instantané récupéré par l’agent, AGR)
+  releveCbsJson      Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

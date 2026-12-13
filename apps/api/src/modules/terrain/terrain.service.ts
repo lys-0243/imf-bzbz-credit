@@ -30,9 +30,11 @@ import {
   type FamilleProduit,
   type PronosticAvis,
   type PronosticRecommandation,
+  normaliserReleve,
 } from '@imf/shared';
 import { ZodError } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BankingService } from '../banking/banking.service';
 import { sourcesChecklist } from '../dossiers/sources-checklist';
 import { AuditService } from '../audit/audit.service';
 import { DocumentsService } from '../documents/documents.service';
@@ -66,6 +68,7 @@ export class TerrainService {
     private readonly scoring: ScoringService,
     @Inject(LLM_PROVIDER) private readonly llm: LlmProvider,
     private readonly resumeExecutif: ResumeExecutifService,
+    private readonly banking: BankingService,
   ) {}
 
   private assertAgentOwns(
@@ -179,12 +182,14 @@ export class TerrainService {
     return {
       ...dossier,
       resumeExecutif,
+      releveCbs: normaliserReleve(d.visite?.releveCbsJson ?? null),
       sourcesChecklist: {
         ...sourcesChecklist({
           agentId: d.agentId,
           famille: d.produit.famille,
           payload: d.payload,
           analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          releveCbsJson: d.visite?.releveCbsJson ?? null,
           formulaires,
           actes: actesEngagement,
         }),
@@ -561,6 +566,29 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
     return this.getOne(user, id);
   }
 
+  /** Récupère (ou actualise) le relevé CBS des 3 derniers mois : AGR, agent assigné, avant envoi. */
+  async recupererReleveCbs(user: AuthUser, id: string) {
+    await this.assertResumeModifiable(user, id);
+    const d = await this.prisma.dossier.findUnique({ where: { id }, select: { payload: true, visite: { select: { id: true } } } });
+    if (!d?.visite) throw new BadRequestException('Commencez la visite terrain avant de récupérer le relevé');
+    const numeroCompte = String(((d.payload ?? {}) as Record<string, any>).numeroCompte ?? '').trim();
+    if (!numeroCompte) throw new BadRequestException('Numéro de compte absent du dossier');
+    const releve = await this.banking.releve(numeroCompte);
+    if (!releve) throw new NotFoundException('Relevé indisponible au core banking pour ce compte');
+    await this.prisma.visiteTerrain.update({
+      where: { dossierId: id },
+      data: { releveCbsJson: releve as unknown as Prisma.InputJsonValue },
+    });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'RELEVE_CBS_RECUPERE',
+      entityType: 'DOSSIER',
+      entityId: id,
+      payload: { extraitLe: releve.extraitLe, mouvements: releve.mouvements.length },
+    });
+    return this.getOne(user, id);
+  }
+
   async saveRapport(user: AuthUser, id: string, rapportTexte: string) {
     await this.ensureAgentTerrain(user, id);
 
@@ -745,6 +773,7 @@ ${JSON.stringify(redactPii(context), null, 2)}`,
       {
         produitCode: d.produit.code,
         resume: (await this.resumeExecutif.etat(id))?.etat ?? null,
+        releve: Boolean(normaliserReleve(d.visite.releveCbsJson)),
       },
     );
     if (issues.length) {

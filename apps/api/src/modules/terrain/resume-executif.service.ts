@@ -31,6 +31,9 @@ import {
   type ResumeExecutifData,
   type SectionResume,
   docDate,
+  normaliserReleve,
+  syntheseReleve,
+  type BankingReleve,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -142,8 +145,9 @@ export class ResumeExecutifService {
     };
     const courant = await this.scoring.latestWithFreshness(dossierId);
     const recommandation = courant ? this.recommandationResume(this.avisPourResume(courant.pronostic)) : '';
-    const chiffres = chiffresResumeExecutif(ctx, { cycle: anterieurs + 1, recommandation });
-    return { dossier: d, ctx, courant, chiffres };
+    const releve = normaliserReleve(d.visite?.releveCbsJson ?? null);
+    const chiffres = chiffresResumeExecutif(ctx, { cycle: anterieurs + 1, recommandation, releve });
+    return { dossier: d, ctx, courant, chiffres, releve };
   }
 
   /** État du résumé ; null hors produit pilote (AGR) ou sans visite terrain. */
@@ -258,17 +262,16 @@ export class ResumeExecutifService {
    * les enregistre en brouillon et renvoie l'état du résumé.
    */
   async generer(dossierId: string): Promise<EtatResume | null> {
-    const { ctx, courant, chiffres } = await this.contexte(dossierId);
+    const { ctx, courant, chiffres, releve } = await this.contexte(dossierId);
     if (!courant) {
       throw new BadRequestException('Générez d’abord l’avis et le montant proposés par l’IA : le résumé s’appuie dessus');
     }
     if (!courant.aJour) {
       throw new ConflictException('Les données du dossier ont changé depuis l’avis IA : régénérez-le avant le résumé');
     }
-    const actuel = await this.lire(dossierId);
     const avisIa = this.avisPourResume(courant.pronostic);
-    const regles = this.paragraphesParRegles(ctx, chiffres, avisIa, actuel.manuel);
-    const ia = await this.paragraphesIa(ctx, chiffres, avisIa, actuel.manuel);
+    const regles = this.paragraphesParRegles(ctx, chiffres, avisIa, releve);
+    const ia = await this.paragraphesIa(ctx, chiffres, avisIa, releve);
     const sections = ia ?? regles;
     // Le nom, la date de naissance et l'adresse ne partent jamais au LLM : ils sont
     // ajoutés ici, en tête de la présentation.
@@ -290,13 +293,14 @@ export class ResumeExecutifService {
     ctx: DossierContexte,
     chiffres: ChiffresResume,
     avisIa: ReturnType<ResumeExecutifService['avisPourResume']>,
-    manuel: ResumeExecutifData['manuel'],
+    releve: BankingReleve | null,
   ): Promise<Record<SectionResume, string> | null> {
     if (!this.llm.isConfigured()) return null;
     const donnees = redactPii({
       produit: ctx.produit.label,
       chiffres,
-      soldesEnCompte: { usd: manuel.soldeUsd || null, cdf: manuel.soldeCdf || null },
+      // Agrégats seulement : les libellés des mouvements ne partent jamais au LLM.
+      releve: releve ? { periode: releve.periode, parDevise: syntheseReleve(releve) } : null,
       demande: demandeInitiale(ctx),
       analyse: ctx.analyse,
       garanties: { demandeur: ctx.formulaires.CF5_1_DEMANDEUR, garant: ctx.formulaires.CF5_1_GARANT },
@@ -309,7 +313,7 @@ export class ResumeExecutifService {
         system: [
           'Tu es un agent de crédit d’une IMF en RDC. Tu rédiges les paragraphes du « Résumé exécutif de la demande de crédit AGR », en français professionnel, sans markdown.',
           'Réponds par un objet JSON aux clés exactes : presentation, contexte, analyse, releveBancaire, garanties, ratios. Chaque valeur est un paragraphe de 1 à 4 phrases.',
-          'presentation : activité du client, ancienneté, lieux (le nom, la date de naissance et l’adresse sont ajoutés par l’application : ne les écris pas, commence par « Le client »). contexte : montant sollicité, usage du crédit, cycle et crédit précédent. analyse : phrase d’introduction au tableau chiffré (qualité du chiffre d’affaires, des coûts, des dépenses). releveBancaire : mouvements et soldes en compte ; si aucun solde n’est fourni, écris que le relevé est à joindre. garanties : garant, caution déposée et biens donnés en garantie. ratios : appréciation des ratios de `avisIa.ratios`.',
+          'presentation : activité du client, ancienneté, lieux (le nom, la date de naissance et l’adresse sont ajoutés par l’application : ne les écris pas, commence par « Le client »). contexte : montant sollicité, usage du crédit, cycle et crédit précédent. analyse : phrase d’introduction au tableau chiffré (qualité du chiffre d’affaires, des coûts, des dépenses). releveBancaire : appréciation du relevé CBS à partir de `releve` (opérations, dépôts, retraits, moyenne mensuelle des dépôts, soldes) ; si `releve` est null, écris que le relevé de compte est à récupérer au core banking. garanties : garant, caution déposée et biens donnés en garantie. ratios : appréciation des ratios de `avisIa.ratios`.',
           'Cite uniquement les chiffres présents dans les données ; n’en calcule ni n’en invente aucun. Ne contredis jamais `avisIa`. N’écris pas de recommandation finale : elle est ajoutée par l’application.',
         ].join('\n'),
         user: `Données du dossier :\n${JSON.stringify(donnees, null, 2)}`,
@@ -323,18 +327,34 @@ export class ResumeExecutifService {
     }
   }
 
+  /** Paragraphe « Relevé bancaire » par règles, à partir des agrégats du relevé CBS. */
+  private paragrapheReleve(releve: BankingReleve | null): string {
+    if (!releve) return 'Le relevé de compte est à récupérer au core banking.';
+    const fmt = (n: number | null, devise: string) =>
+      n == null ? '—' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${devise}`;
+    const s = syntheseReleve(releve);
+    const phrases = (['USD', 'CDF'] as const)
+      .filter((dv) => s[dv])
+      .map((dv) => {
+        const x = s[dv]!;
+        return x.operations
+          ? `En ${dv}, ${x.operations} opérations : ${fmt(x.totalCredits, dv)} de dépôts (${fmt(x.creditsMensuelsMoyens, dv)} par mois en moyenne) et ${fmt(x.totalDebits, dv)} de retraits, pour un solde de ${fmt(x.soldeFin, dv)}.`
+          : `En ${dv}, aucun mouvement ; solde de ${fmt(x.soldeFin, dv)}.`;
+      });
+    return `Le relevé de compte du client (core banking, du ${docDate(releve.periode.du)} au ${docDate(releve.periode.au)}) : ${phrases.join(' ') || 'aucun mouvement sur la période.'}`;
+  }
+
   /** Paragraphes sans IA : phrases simples à partir des chiffres et de l'avis. */
   paragraphesParRegles(
     ctx: DossierContexte,
     c: ChiffresResume,
     avisIa: ReturnType<ResumeExecutifService['avisPourResume']>,
-    manuel: ResumeExecutifData['manuel'],
+    releve: BankingReleve | null,
   ): Record<SectionResume, string> {
     const m = (n: number | null) =>
       n == null ? '—' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${c.devise}`;
     const demande = demandeInitiale(ctx);
     const experience = demande.business.experience ? `, depuis ${demande.business.experience}` : '';
-    const soldes = [manuel.soldeUsd && `${manuel.soldeUsd} USD`, manuel.soldeCdf && `${manuel.soldeCdf} CDF`].filter(Boolean);
     const respectes = avisIa.ratios.filter((r) => r.respecte).length;
     return {
       presentation: `${this.introPresentation(ctx)} Le client exerce dans le secteur ${c.typeActivite || 'déclaré'}${experience}.`,
@@ -342,9 +362,7 @@ export class ResumeExecutifService {
       analyse: c.compteResultat
         ? `Sur base des données collectées sur l’activité du client, les revenus mensuels se présentent comme suit ; la capacité de paiement mensuelle est de ${m(c.compteResultat.capacitePaiement)}.`
         : 'Les données financières de l’activité (fiche CF2) restent à compléter.',
-      releveBancaire: soldes.length
-        ? `Le relevé bancaire du client indique un solde de ${soldes.join(' et ')}.`
-        : 'Le relevé de compte du client est à joindre au dossier.',
+      releveBancaire: this.paragrapheReleve(releve),
       garanties: c.garanties.total
         ? `Le crédit est garanti par des biens évalués à ${m(c.garanties.total)} au total (voir le tableau ci-dessous).`
         : 'Les garanties restent à évaluer (fiche CF5).',

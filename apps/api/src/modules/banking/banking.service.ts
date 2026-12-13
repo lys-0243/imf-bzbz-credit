@@ -8,6 +8,7 @@ import type {
   BankingDecisionNotify,
   BankingLookupResult,
   BankingNotifyResult,
+  BankingReleve,
 } from '@imf/shared';
 import { AuditService } from '../audit/audit.service';
 import { CORE_BANKING, type CoreBankingPort } from './core-banking.port';
@@ -34,6 +35,15 @@ export class BankingService {
       numeroCompte: compte,
       produitCode: code,
     });
+  }
+
+  /** Relevé des `mois` derniers mois jusqu'à aujourd'hui ; null si le compte est inconnu. */
+  releve(numeroCompte: string, mois = 3): Promise<BankingReleve | null> {
+    const compte = (numeroCompte || '').trim();
+    if (!compte) throw new BadRequestException('numeroCompte requis');
+    const au = new Date();
+    const du = new Date(Date.UTC(au.getUTCFullYear(), au.getUTCMonth() - mois, au.getUTCDate()));
+    return this.cbs.releveCompte({ numeroCompte: compte, du: du.toISOString().slice(0, 10), au: au.toISOString().slice(0, 10) });
   }
 
   async notifyDecision(

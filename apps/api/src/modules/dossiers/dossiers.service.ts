@@ -24,6 +24,7 @@ import {
   usesAnalyseAgrPack,
   type CyclePrecedent,
   type FormulaireCode,
+  normaliserReleve,
 } from '@imf/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { sourcesChecklist } from './sources-checklist';
@@ -139,12 +140,14 @@ export class DossiersService {
     return {
       ...rest,
       resumeExecutif,
+      releveCbs: normaliserReleve(d.visite?.releveCbsJson ?? null),
       sourcesChecklist: {
         ...sourcesChecklist({
           agentId: d.agentId,
           famille: d.produit.famille,
           payload: d.payload,
           analyseCf2Json: d.visite?.analyseCf2Json ?? null,
+          releveCbsJson: d.visite?.releveCbsJson ?? null,
           formulaires,
           actes: actesEngagement,
         }),
