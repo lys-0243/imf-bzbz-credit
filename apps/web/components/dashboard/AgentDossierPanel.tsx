@@ -8,6 +8,7 @@ import {
   type ChecklistAnswers,
   type ChecklistItemDef,
   type FamilleProduit,
+  estProduitPilote,
 } from '@imf/shared';
 import { ApiError, apiFetch, getApiUrl, getToken } from '../../lib/api';
 import { useToast } from '../Toast';
@@ -74,6 +75,7 @@ export default function AgentDossierPanel({
   /** Avis IA sur lequel le résumé affiché a été généré (session courante). */
   const [resumePronosticId, setResumePronosticId] = useState<string | null>(null);
   const toast = useToast();
+  const [releveBusy, setReleveBusy] = useState(false);
   /** Avis et montant proposés par l'IA, à valider avant soumission. */
   const decision = usePronosticDecision();
 
@@ -158,6 +160,14 @@ export default function AgentDossierPanel({
       });
     }
 
+    if (canEdit && data.etat === 'DESCENTE' && estProduitPilote(data.produit?.code ?? data.type) && !data.releveCbs) {
+      actions.push({
+        id: 'releve_cbs',
+        label: 'Récupérer le relevé CBS',
+        reason: 'Relevé de compte du client : à récupérer au core banking',
+        tab: 'checklist',
+      });
+    }
     if (canEdit) {
       if (data.resumeExecutif) {
         if (data.resumeExecutif.etat !== 'SIGNE') {
@@ -596,6 +606,18 @@ export default function AgentDossierPanel({
     </div>
   );
 
+  async function recupererReleve() {
+    setReleveBusy(true);
+    try {
+      setData(await apiFetch<DossierDetail>(`/agent/dossiers/${id}/releve-cbs`, { method: 'POST' }));
+      toast.success('Relevé de compte récupéré au core banking.');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Relevé indisponible');
+    } finally {
+      setReleveBusy(false);
+    }
+  }
+
   const dernierRetour = [...(data.transitions ?? [])]
     .reverse()
     .find((t) => t.toEtat === 'RETOUR_AGENT') as (DetailTransition & { details?: unknown }) | undefined;
@@ -605,6 +627,12 @@ export default function AgentDossierPanel({
       data={data}
       backHref="/agent"
       montantProposeIa={decision.pronostic ? decision.pronostic.avis.montantSuggere : null}
+      onRecupererReleve={
+        canEdit && data.etat === 'DESCENTE' && estProduitPilote(data.produit?.code ?? data.type)
+          ? recupererReleve
+          : undefined
+      }
+      releveBusy={releveBusy}
       extraTabs={
         famille === 'ACTIVITE' ? undefined : [{ key: 'completer', label: 'Compléter' }]
       }

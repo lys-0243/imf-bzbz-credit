@@ -18,7 +18,6 @@ import { useConfirm } from '../ConfirmDialog';
 import { useToast } from '../Toast';
 import { docStyles } from '../documents/DocumentKit';
 import { dashStyles as styles } from './DashboardShell';
-import { FormBlock, FormRow, TextInput } from './FormKit';
 
 /** Résumé exécutif tel que renvoyé par l'API (crédit AGR). */
 export type ResumeExecutifVue = {
@@ -187,17 +186,11 @@ export function ResumeExecutifEditeur<T>({
         ) : null}
       </div>
 
-      <FormBlock title="En-tête — à compléter (relevé CBS à venir)">
-        <FormRow label="Code client">
-          <TextInput value={manuel.codeClient} disabled={!canEdit} onChange={(v) => setManuel({ ...manuel, codeClient: v })} />
-        </FormRow>
-        <FormRow label="Solde en compte USD">
-          <TextInput value={manuel.soldeUsd} disabled={!canEdit} onChange={(v) => setManuel({ ...manuel, soldeUsd: v })} placeholder="ex. 233,95" />
-        </FormRow>
-        <FormRow label="Solde en compte CDF">
-          <TextInput value={manuel.soldeCdf} disabled={!canEdit} onChange={(v) => setManuel({ ...manuel, soldeCdf: v })} placeholder="ex. 50 000" />
-        </FormRow>
-      </FormBlock>
+      <p className={styles.descenteCardHint}>
+        {vue.chiffres.codeClient
+          ? `Code client et soldes repris du relevé CBS (extrait le ${new Date(vue.chiffres.releveExtraitLe ?? '').toLocaleDateString('fr-FR')}).`
+          : 'Code client et soldes : récupérez le relevé CBS depuis la ligne « Relevé de compte du client » de la checklist.'}
+      </p>
 
       <div className={styles.detailTableBlock}>
         <h4 className={styles.detailTableTitle}>Paragraphes</h4>

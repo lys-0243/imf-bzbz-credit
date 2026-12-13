@@ -114,25 +114,30 @@ export function releveHtml(r: BankingReleve): string {
     ['Solde USD', montant(r.soldes.USD, 'USD')],
     ['Solde CDF', montant(r.soldes.CDF, 'CDF')],
   ];
-  const lignes = [...r.mouvements]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(
-      (m) =>
-        `<tr><td style="${cell}">${esc(docDate(m.date))}</td><td style="${cell}">${esc(m.libelle)}</td><td style="${cell}">${m.devise}</td>` +
-        `<td style="${num}">${m.debit ? esc(montant(m.debit, '').trim()) : ''}</td><td style="${num}">${m.credit ? esc(montant(m.credit, '').trim()) : ''}</td>` +
-        `<td style="${num}">${esc(montant(m.solde, '').trim())}</td></tr>`,
-    )
-    .join('');
+  const tableDevise = (devise: DeviseReleve) => {
+    const ms = r.mouvements.filter((m) => m.devise === devise).sort((a, b) => a.date.localeCompare(b.date));
+    if (!ms.length) return '';
+    const lignes = ms
+      .map(
+        (m) =>
+          `<tr><td style="${cell}">${esc(docDate(m.date))}</td><td style="${cell}">${esc(m.libelle)}</td>` +
+          `<td style="${num}">${m.debit ? esc(montant(m.debit, '').trim()) : ''}</td><td style="${num}">${m.credit ? esc(montant(m.credit, '').trim()) : ''}</td>` +
+          `<td style="${num}">${esc(montant(m.solde, '').trim())}</td></tr>`,
+      )
+      .join('');
+    return (
+      `<h3 style="margin:14px 0 6px">Mouvements en ${devise}</h3>` +
+      `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:520px;table-layout:auto"><tr>` +
+      ['Date', 'Libellé', 'Débit', 'Crédit', 'Solde'].map((h) => `<th style="${cell};text-align:left">${h}</th>`).join('') +
+      `</tr>${lignes}</table></div>`
+    );
+  };
   return (
     `<h2 style="text-align:center;margin:0 0 12px">Relevé de compte</h2>` +
     `<table style="border-collapse:collapse;margin-bottom:12px">${entete
       .map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;border:none;font-weight:600">${k}</td><td style="padding:2px 0;border:none">${esc(v)}</td></tr>`)
       .join('')}</table>` +
-    (r.mouvements.length
-      ? `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:560px;table-layout:auto"><tr>` +
-        ['Date', 'Libellé', 'Devise', 'Débit', 'Crédit', 'Solde'].map((h) => `<th style="${cell};text-align:left">${h}</th>`).join('') +
-        `</tr>${lignes}</table></div>`
-      : '<p>Aucun mouvement sur la période.</p>') +
+    (r.mouvements.length ? DEVISES_RELEVE.map(tableDevise).join('') : '<p>Aucun mouvement sur la période.</p>') +
     `<p style="font-size:12px;color:#5b6472;margin-top:8px">Source : core banking de l’IMF.</p>`
   );
 }

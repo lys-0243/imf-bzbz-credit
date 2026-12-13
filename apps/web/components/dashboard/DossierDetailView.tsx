@@ -22,11 +22,15 @@ import {
   type ProduitCreditDto,
   dureePretPrecedentLabel,
   pretPrecedentDuPayload,
+  estProduitPilote,
+  libelleTelephone,
+  type BankingReleve,
 } from '@imf/shared';
 import { ResumeExecutifLecture, type ResumeExecutifVue } from './ResumeExecutifEditeur';
 import { getApiUrl, getToken } from '../../lib/api';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { PiecePreview, type PreviewPiece } from '../documents/PiecePreview';
+import { ReleveCbsApercu } from '../documents/ReleveCbsApercu';
 import { Cf2Panel } from './Cf2Panel';
 import {
   FICHE_TAB_PREFIX,
@@ -84,6 +88,8 @@ export type DossierDetailData = {
   sourcesChecklist?: SourcesChecklist | null;
   /** Résumé exécutif structuré (crédit AGR) ; null pour les autres produits. */
   resumeExecutif?: ResumeExecutifVue | null;
+  /** Relevé de compte CBS enregistré au dossier (crédit AGR). */
+  releveCbs?: BankingReleve | null;
   analyseCf2?: Cf2Analyse | null;
   usesAnalyseAgrPack?: boolean;
 };
@@ -705,6 +711,8 @@ export function DossierDetailView({
   onTabRequestHandled,
   drawers = [],
   montantProposeIa,
+  onRecupererReleve,
+  releveBusy = false,
   header,
   leadingTabs,
   initialTab,
@@ -741,8 +749,12 @@ export function DossierDetailView({
    * bandeau ; `null` = pas de montant (« — ») ; `undefined` = non affiché.
    */
   montantProposeIa?: number | null;
+  /** Agent (AGR, avant envoi) : récupère ou actualise le relevé CBS. */
+  onRecupererReleve?: () => void | Promise<void>;
+  releveBusy?: boolean;
 }) {
   const [tab, setTab] = useState('historique');
+  const [releveOuvert, setReleveOuvert] = useState(false);
   /** Volet flottant ouvert : 'actions', 'historique' ou la clé d’un `drawers`. */
   const [openDrawer, setOpenDrawer] = useState<string | null>(null);
   /** Menu du bouton flottant unique (Historique, Actions à faire, volets du dossier). */
@@ -1050,6 +1062,9 @@ export function DossierDetailView({
                 const scChecked = Boolean(itemVal?.sc);
                 const boChecked = Boolean(itemVal?.bo);
                 const ext = inferDocExt(row.piece?.blobPath);
+                // AGR : le relevé de compte vient du core banking (instantané au dossier).
+                const ligneReleve = row.id === 'releve_compte_3mois' && estProduitPilote(produitCode);
+                const releve = ligneReleve ? (data.releveCbs ?? null) : null;
                 const statusLabel = ligne.libelle;
                 const statusClass = fait
                   ? styles.checklistStatusOk
@@ -1060,7 +1075,16 @@ export function DossierDetailView({
                   <li key={row.id} className={styles.checklistRow}>
                     <DocTypeIcon ext={ext} />
                     <div className={styles.checklistDocMain}>
-                      {row.piece ? (
+                      {releve ? (
+                        <button
+                          type="button"
+                          className={`${styles.checklistDocName} ${styles.checklistDocNameBtn}`}
+                          title="Voir le relevé"
+                          onClick={() => setReleveOuvert(true)}
+                        >
+                          {row.label}
+                        </button>
+                      ) : row.piece ? (
                         <button
                           type="button"
                           className={`${styles.checklistDocName} ${styles.checklistDocNameBtn}`}
@@ -1091,6 +1115,18 @@ export function DossierDetailView({
                       {statusLabel}
                     </span>
                     <div className={styles.checklistActions}>
+                      {ligneReleve && onRecupererReleve ? (
+                        <button
+                          type="button"
+                          className={styles.checklistIconBtn}
+                          disabled={releveBusy}
+                          title={releve ? 'Actualiser le relevé CBS' : 'Récupérer le relevé CBS'}
+                          aria-label={releve ? 'Actualiser le relevé CBS' : 'Récupérer le relevé CBS'}
+                          onClick={() => void onRecupererReleve()}
+                        >
+                          <ChecklistActionIcon name={releve ? 'replace' : 'upload'} />
+                        </button>
+                      ) : null}
                       {canManageDocs && !ligne.automatique ? (
                         <button
                           type="button"
@@ -1108,11 +1144,13 @@ export function DossierDetailView({
                       <button
                         type="button"
                         className={styles.checklistIconBtn}
-                        disabled={!row.piece}
-                        title="Voir"
-                        aria-label="Voir"
+                        disabled={!row.piece && !releve}
+                        title={releve ? 'Voir le relevé' : 'Voir'}
+                        aria-label={releve ? 'Voir le relevé' : 'Voir'}
                         onClick={() =>
-                          row.piece &&
+                          releve
+                            ? setReleveOuvert(true)
+                            : row.piece &&
                           setApercu({
                             id: row.piece.id,
                             label: row.label,
@@ -1246,7 +1284,7 @@ export function DossierDetailView({
             },
             { label: 'N° de pièce', value: displayVal(p.numeroPiece) },
             { label: 'Genre', value: displayVal(p.sexe) },
-            { label: 'Téléphone', value: displayVal(p.telephone) },
+            { label: 'Téléphone', value: libelleTelephone(p) },
             { label: 'E-mail', value: displayVal(p.email) },
             {
               label: 'État civil',
@@ -1697,6 +1735,9 @@ export function DossierDetailView({
       ) : null}
 
       {apercu ? <PiecePreview piece={apercu} onClose={() => setApercu(null)} /> : null}
+      {releveOuvert && data.releveCbs ? (
+        <ReleveCbsApercu releve={data.releveCbs} reference={data.reference} onClose={() => setReleveOuvert(false)} />
+      ) : null}
     </div>
     </FichesProvider>
   );
