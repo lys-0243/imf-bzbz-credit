@@ -53,7 +53,9 @@ export const PROMPT_CONFORMITE = [
   'Pour chaque exigence pertinente tirée des extraits : statut CONFORME, NON_CONFORME ou A_VERIFIER (donnée manquante ou ambiguë), les identifiants des extraits cités (sectionIds, ex. ["S3"]), une courte citation exacte de l’extrait et un commentaire qui relie l’exigence aux données du dossier.',
   'Ne cite JAMAIS un identifiant qui ne figure pas dans les extraits fournis.',
   'Verdict global : NON_CONFORME si au moins une exigence est non conforme, sinon A_VERIFIER si au moins une est à vérifier, sinon CONFORME.',
-  'Format : {"verdict": "CONFORME|NON_CONFORME|A_VERIFIER", "constats": [{"exigence": "…", "statut": "…", "sectionIds": ["S1"], "citation": "…", "commentaire": "…"}], "resume": "3 à 5 phrases"}',
+  'Tu reçois aussi `identification` (montants, garantie, caution cash, cycle, durée, taux) et `controlesChiffres` (taux contre grille, couverture par la caution, montant) : ce sont des FAITS calculés, ne les contredis pas et reprends leurs non-conformités.',
+  'Prépare enfin le premier jet du rapport de risques et conformité, que l’agent de conformité corrigera : « commentaires » (récit en 4 à 8 phrases : activité et objet du crédit, montant sollicité puis proposé, schéma de garanties avec le pourcentage de couverture cash, points de conformité), « faiblesses » (A. Avis : une faiblesse par élément, formulée comme un constat), « recommandations » (B. Recommandations : une action par faiblesse, formulée comme condition préalable au décaissement, ex. « Ramener le taux au plafond de 4 % ou joindre une dérogation validée par la Direction générale ») et « avisSuggere » (FAVORABLE, FAVORABLE_SOUS_RESERVE ou DEFAVORABLE). Tu ne décides pas : c’est une suggestion.',
+  'Format : {"verdict": "CONFORME|NON_CONFORME|A_VERIFIER", "constats": [{"exigence": "…", "statut": "…", "sectionIds": ["S1"], "citation": "…", "commentaire": "…"}], "resume": "3 à 5 phrases", "commentaires": "…", "faiblesses": ["…"], "recommandations": ["…"], "avisSuggere": "FAVORABLE|FAVORABLE_SOUS_RESERVE|DEFAVORABLE"}',
 ].join('\n');
 
 const SYNTHESE_FORMAT =

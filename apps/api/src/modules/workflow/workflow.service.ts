@@ -16,23 +16,30 @@ import {
 import {
   actionsDisponibles,
   avisAPreparer,
+  avecControlesRecalcules,
+  controlesConformite,
+  avisConformiteDiverge,
+  blocageTransmissionConformite,
   conditionsApprouvees,
   decisionDiverge,
   ETAPE_DU_TYPE_AVIS,
   montantSouhaiteFromPayload,
   normalizeFormulaire,
   peutRetirerDossier,
+  RECOMMANDATION_AVIS_CONFORMITE,
   rapportAnalyseManquants,
   routageApprobationDirection,
   TRANSITIONS_AUTORISEES,
   verifierTransition,
   type AvisAnalyse,
+  type AvisConformite,
   type AvisConformiteIa,
   type AvisSynthese,
   type PronosticRecommandation,
   type RegleTransition,
   type TypeAvisIa,
 } from '@imf/shared';
+import { INCLUDE_CONTEXTE, versDossierContexte } from '../dossiers/dossier-contexte';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CbsOutboxService } from '../banking/cbs-outbox.service';
@@ -323,30 +330,33 @@ export class WorkflowService {
     };
   }
 
-  /** Conformité → RC : avis de conformité « Conforme » saisi par l'agent de conformité. */
+  /**
+   * Conformité → RC : tout avis renseigné (favorable, sous réserve précisée,
+   * défavorable) est transmis ; le RC tranche. Voir blocageTransmissionConformite.
+   */
   private async preconditionConformite(d: DossierWf, motif?: string | null): Promise<DecisionAEnregistrer> {
-    const avisHumain = await this.formulaire(d.id, 'AVIS_CONFORMITE');
-    if (avisHumain.decision !== 'CONFORME') {
-      throw new BadRequestException('Enregistrez l’avis de conformité « Conforme » avant de transmettre au RC');
-    }
-    const ouverts = avisHumain.constats.filter((c) => c.statut === 'NON_CONFORME');
-    if (ouverts.length) {
-      throw new BadRequestException(
-        `${ouverts.length} constat(s) restent « non conformes » : levez-les ou renvoyez le dossier à l’analyste`,
-      );
-    }
+    const [stocke, dossier, parametres] = await Promise.all([
+      this.formulaire(d.id, 'AVIS_CONFORMITE'),
+      this.prisma.dossier.findUniqueOrThrow({ where: { id: d.id }, include: INCLUDE_CONTEXTE }),
+      this.parametres.get(),
+    ]);
+    // Contrôles chiffrés recalculés : on juge l'état réel du dossier.
+    const avisHumain = avecControlesRecalcules(stocke, controlesConformite(versDossierContexte(dossier, parametres)));
+    const blocage = blocageTransmissionConformite(avisHumain);
+    if (blocage) throw new BadRequestException(blocage);
     const avis = await this.dernierAvis(d.id, 'CONFORMITE');
     const verdict = (avis?.contenu as unknown as AvisConformiteIa | null)?.verdict ?? null;
-    const divergent = verdict == null ? null : verdict !== 'CONFORME';
+    const divergent = avisConformiteDiverge(verdict, avisHumain.avis);
     this.exigerJustification(
       divergent,
-      motif || avisHumain.commentaire,
-      'Justification obligatoire : l’évaluation IA relève des points non conformes ou à vérifier',
+      // Le motif seul : les commentaires peuvent venir du premier jet de l'IA.
+      motif,
+      'Justification obligatoire : votre avis s’écarte de l’évaluation IA',
     );
     const rapport = await this.formulaire(d.id, 'RAPPORT_ANALYSE');
     return {
       etape: EtapeWorkflow.CONFORMITE,
-      recommandation: (rapport.recommandation || 'ACCORD') as PronosticRecommandation,
+      recommandation: RECOMMANDATION_AVIS_CONFORMITE[avisHumain.avis as Exclude<AvisConformite, ''>],
       montantRetenu: num(rapport.montantPropose),
       dureeRetenueMois: num(rapport.dureeMois),
       avisIaId: avis?.id ?? null,

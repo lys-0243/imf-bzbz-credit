@@ -229,6 +229,11 @@ export const conformiteIaSchema = z.object({
   verdict: z.enum(['CONFORME', 'NON_CONFORME', 'A_VERIFIER']),
   constats: tableau(constatIaSchema, 30),
   resume: texte(2000),
+  // Premier jet du rapport de risques et conformité (absent des avis antérieurs).
+  commentaires: texte(3000).default(''),
+  faiblesses: liste(10, 1000).default([]),
+  recommandations: liste(10, 1000).default([]),
+  avisSuggere: z.enum(['FAVORABLE', 'FAVORABLE_SOUS_RESERVE', 'DEFAVORABLE']).catch('FAVORABLE_SOUS_RESERVE'),
 });
 export type ConformiteIa = z.infer<typeof conformiteIaSchema>;
 
