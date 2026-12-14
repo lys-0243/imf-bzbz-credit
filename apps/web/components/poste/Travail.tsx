@@ -886,11 +886,12 @@ export function PvPanel({ d, code }: { d: DossierPoste; code: 'DECISION_COMITE' 
     montant: f.montantApprouve ?? '',
     dureeMois: f.dureeMois ?? '',
     observations: (code === 'APPRO_PCA' ? f.observationsCa : f.observations) ?? '',
+    conditionsCa: f.conditionsCa ?? '',
   };
   useEffect(() => {
     if (!brouillon.pv) maj({ pv });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (k: 'montant' | 'dureeMois' | 'observations', v: string) => maj({ pv: { ...pv, [k]: v } });
+  const set = (k: 'montant' | 'dureeMois' | 'observations' | 'conditionsCa', v: string) => maj({ pv: { ...pv, [k]: v } });
   const devise = (d.payload as Record<string, any>)?.pret?.devise ?? (d.payload as Record<string, any>)?.devise ?? '';
   const montantUsd = d.seuil.montantUsd;
   return (
@@ -920,6 +921,18 @@ export function PvPanel({ d, code }: { d: DossierPoste; code: 'DECISION_COMITE' 
           <input id="pv-o" className={s.input} value={pv.observations} onChange={(e) => set('observations', e.target.value)} />
         </div>
       </div>
+      {code === 'APPRO_PCA' ? (
+        <div className={s.field}>
+          <label className={s.label} htmlFor="pv-c">Conditions du Conseil (reprises dans la lettre et le contrat)</label>
+          <input
+            id="pv-c"
+            className={s.input}
+            placeholder="ex. Obligation de faire les versements tous les jours"
+            value={pv.conditionsCa ?? ''}
+            onChange={(e) => set('conditionsCa', e.target.value)}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -928,7 +941,7 @@ export function PvPanel({ d, code }: { d: DossierPoste; code: 'DECISION_COMITE' 
 export async function enregistrerPv(
   d: DossierPoste,
   code: 'DECISION_COMITE' | 'APPRO_PCA',
-  pv: { montant: string; dureeMois: string; observations: string },
+  pv: { montant: string; dureeMois: string; observations: string; conditionsCa?: string },
   decision: 'APPROUVE' | 'REJETE',
   motif: string,
 ) {
@@ -950,6 +963,7 @@ export async function enregistrerPv(
           montantApprouve: decision === 'APPROUVE' ? pv.montant : f.montantApprouve ?? '',
           dureeMois: decision === 'APPROUVE' ? pv.dureeMois : f.dureeMois ?? '',
           observationsCa: decision === 'REJETE' ? motif : pv.observations,
+          conditionsCa: decision === 'APPROUVE' ? (pv.conditionsCa ?? '').trim() : f.conditionsCa ?? '',
         };
   await enregistrerFormulaire(d.id, code, data);
 }

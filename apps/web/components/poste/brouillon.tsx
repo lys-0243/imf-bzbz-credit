@@ -24,7 +24,7 @@ export type Brouillon = {
   rapport: Partial<RapportAnalyseData> | null;
   /** Reprise du copilote conformité : constats des manuels et premier jet du rapport. */
   conformite: { constats: ConstatConformite[]; jet: PremierJetConformite | null } | null;
-  pv: { montant: string; dureeMois: string; observations: string } | null;
+  pv: { montant: string; dureeMois: string; observations: string; conditionsCa?: string } | null;
 };
 
 const VIDE: Brouillon = {

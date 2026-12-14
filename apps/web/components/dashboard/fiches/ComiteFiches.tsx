@@ -7,6 +7,7 @@ import {
   demandeInitiale,
   newMembreComite,
   requiertApprobationCa,
+  tauxFraisDossierMemo,
   type ApproPcaData,
   type DecisionComiteData,
   type MembreComite,
@@ -163,7 +164,7 @@ export function ApproPcaFiche({ value, onChange, disabled, ctx, devise }: FicheP
   return (
     <>
       <FormBlock title={`Demande d’approbation de crédit supérieur à ${money(ctx.parametres.seuilApprobationCa)}`}>
-        <FormRow label="N° du mémo">
+        <FormRow label="N° du mémo (proposé à l’entrée au Conseil, modifiable)">
           <TextInput value={value.numeroMemo} disabled={disabled} onChange={(numeroMemo) => onChange({ ...value, numeroMemo })} />
         </FormRow>
         <FormRow label="Agence">
@@ -187,7 +188,7 @@ export function ApproPcaFiche({ value, onChange, disabled, ctx, devise }: FicheP
         </FormRow>
         <FormRow label="Observations du comité">{pv.observations || '—'}</FormRow>
         <FormRow label="Conditions de déboursement">
-          Caution {money(conditions.frais?.caution)}, frais de dossier {money(conditions.frais?.fraisDossier)}, TVA {money(conditions.frais?.tva)}
+          {formatPct(tauxFraisDossierMemo(ctx.parametres), 1)} de frais de dossier + {formatPct(ctx.parametres.conditions.tvaPct, 0)} de TVA — caution {money(conditions.frais?.caution)}, frais {money((conditions.frais?.fraisDossier ?? 0) + (conditions.frais?.fraisDecaissement ?? 0))}, TVA {money(conditions.frais?.tva)}
         </FormRow>
       </FormBlock>
 
@@ -203,6 +204,9 @@ export function ApproPcaFiche({ value, onChange, disabled, ctx, devise }: FicheP
         </FormRow>
         <FormRow label="Durée approuvée (mois)">
           <TextInput type="number" value={value.dureeMois} disabled={disabled} onChange={(dureeMois) => onChange({ ...value, dureeMois })} />
+        </FormRow>
+        <FormRow label="Conditions du Conseil (reprises dans la lettre et le contrat)">
+          <TextArea rows={2} value={value.conditionsCa} disabled={disabled} onChange={(conditionsCa) => onChange({ ...value, conditionsCa })} />
         </FormRow>
       </FormBlock>
 

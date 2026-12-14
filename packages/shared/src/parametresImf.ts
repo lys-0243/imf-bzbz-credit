@@ -20,6 +20,9 @@ export const parametresImfSchema = z.object({
     telephoneReclamations: z.string(),
     emailReclamations: z.string(),
     villeSignature: z.string(),
+    /** Agence et son code, portés sur le mémo du Conseil (« …/CDT-AGR/BTL/… »). */
+    agence: z.string(),
+    codeAgence: z.string(),
   }),
   conditions: z.object({
     fraisDossierPct: pct,
@@ -78,6 +81,8 @@ export const DEFAULT_PARAMETRES_IMF: ParametresImf = {
     telephoneReclamations: '+243xxxxxxxxx',
     emailReclamations: 'contact@imf-bisoubisou.cd',
     villeSignature: 'Kinshasa',
+    agence: 'SIEGE',
+    codeAgence: 'BTL',
   },
   conditions: {
     fraisDossierPct: 0.02,
@@ -183,4 +188,9 @@ export function routageApprobationDirection(
   params: ParametresImf = DEFAULT_PARAMETRES_IMF,
 ): 'A_DECAISSER' | 'CONSEIL' {
   return requiertApprobationCa(montant, params, devise) ? 'CONSEIL' : 'A_DECAISSER';
+}
+
+/** Frais de dossier annoncés au Conseil (« 2,5 % de frais de dossier + 16 % de TVA ») : dossier + décaissement. */
+export function tauxFraisDossierMemo(params: ParametresImf = DEFAULT_PARAMETRES_IMF): number {
+  return params.conditions.fraisDossierPct + params.conditions.fraisDecaissementPct;
 }

@@ -225,6 +225,9 @@ function lettre(d: DocCtx): string {
       `En réponse à votre demande de crédit datée du ${esc(docDate(demande.dateDemande))} pour l’obtention d’un prêt d’un montant de ${esc(docMontant(demande.montant, devise))}, nous venons par la présente vous informer que ${esc(i.raisonSociale)} a approuvé votre demande de crédit et a accepté de vous accorder le montant de <strong>${esc(docMontant(conditions.montant, devise))}</strong> pour une durée de <strong>${esc(docBlank(conditions.dureeMois))}</strong> mois.`,
       'justify',
     ) +
+    (d.conditionsConseil
+      ? p(`Cette approbation est assortie de la condition suivante, fixée par le Conseil d’administration : <strong>${esc(d.conditionsConseil)}</strong>.`, 'justify')
+      : '') +
     p('Les lignes ci-après reprennent les conditions relatives à l’octroi du crédit :') +
     article(
       '1. L’utilisation du crédit',
@@ -282,6 +285,9 @@ function contrat(d: DocCtx): string {
         'justify',
       ),
       p('Ce prêt est accordé exclusivement pour l’objet de la demande de prêt. Tout détournement de fonds pour d’autres utilisations n’est pas permis.', 'justify'),
+      d.conditionsConseil
+        ? p(`L’Emprunteur accepte la condition particulière fixée par le Conseil d’administration du Prêteur : <strong>${esc(d.conditionsConseil)}</strong>.`, 'justify')
+        : '',
     ) +
     article(
       'Article 2 : Activités interdites',

@@ -385,5 +385,8 @@ export function buildDocumentsContexte(ctx: DossierContexte, aujourdhui = new Da
     numeroCredit: pv.numeroCredit,
     dateDeboursement: pv.dateDeboursement,
     montantEnLettres: conditions.montant ? montantEnLettres(conditions.montant, devise) : '',
+    /** Condition posée par le Conseil, reprise seulement une fois le crédit approuvé par lui. */
+    conditionsConseil:
+      ctx.formulaires.APPRO_PCA?.decision === 'APPROUVE' ? (ctx.formulaires.APPRO_PCA.conditionsCa ?? '').trim() : '',
   };
 }
