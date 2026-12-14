@@ -104,9 +104,10 @@ describe('Rapport d’analyse', () => {
       synthese: 's',
       analyseFinanciere: 'a',
       recommandation: 'ACCORD',
-      montantPropose: '500',
     });
-    assert.deepEqual(rapportAnalyseManquants(accord), ['Durée (mois)']);
+    assert.deepEqual(rapportAnalyseManquants(accord), ['Montant proposé']);
+    // La durée n'est pas exigée pour transmettre le rapport.
+    assert.deepEqual(rapportAnalyseManquants({ ...accord, montantPropose: '500' }), []);
   });
 });
 

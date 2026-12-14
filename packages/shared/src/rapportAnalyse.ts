@@ -53,9 +53,9 @@ export function rapportAnalyseManquants(d: RapportAnalyseData): string[] {
   if (!d.synthese.trim()) manquants.push('Synthèse');
   if (!d.analyseFinanciere.trim()) manquants.push('Analyse financière');
   if (!d.recommandation) manquants.push('Recommandation');
-  if (d.recommandation && d.recommandation !== 'REFUS') {
-    if (!(Number(d.montantPropose) > 0)) manquants.push('Montant proposé');
-    if (!(Number(d.dureeMois) > 0)) manquants.push('Durée (mois)');
+  // La durée (mois) est facultative pour transmettre le rapport.
+  if (d.recommandation && d.recommandation !== 'REFUS' && !(Number(d.montantPropose) > 0)) {
+    manquants.push('Montant proposé');
   }
   return manquants;
 }
