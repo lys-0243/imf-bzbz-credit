@@ -133,9 +133,13 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
               }`}
             >
               {AVIS_CONFORMITE_LABELS[conformite.avis]}
-              {conformite.avis === 'FAVORABLE_SOUS_RESERVE' && conformite.reserve ? ` ${conformite.reserve}` : ''}
             </span>
           </div>
+          {conformite.avis === 'FAVORABLE_SOUS_RESERVE' && conformite.reserve ? (
+            <p className={s.itemText} style={{ margin: 0 }}>
+              Réserve : {conformite.reserve}
+            </p>
+          ) : null}
           {conformite.recommandations.length ? (
             <ol className={s.hint} style={{ margin: 0, paddingLeft: 18 }}>
               {conformite.recommandations.map((r, i) => (

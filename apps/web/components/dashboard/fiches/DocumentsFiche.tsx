@@ -9,5 +9,6 @@ export const DOCUMENTS_IMPRIMABLES = [
   { key: 'memo-pca', label: 'Mémo d’approbation PCA', feuille: 'APPRO PCA', apresDecision: false },
   { key: 'formulaire-analyse', label: 'Formulaire d’analyse', feuille: 'Formulaire d’analyse', apresDecision: false },
   { key: 'cf6-1', label: 'CF6.1 — Décision de prêt', feuille: 'CF6.1', apresDecision: false },
+  { key: 'rapport-conformite', label: 'Rapport de risques et conformité', feuille: 'Conformité', apresDecision: false },
 ] as const;
 export type DocumentKey = (typeof DOCUMENTS_IMPRIMABLES)[number]['key'];

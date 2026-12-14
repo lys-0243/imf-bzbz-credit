@@ -18,7 +18,7 @@ import { DOCUMENTS_IMPRIMABLES, type DocumentKey } from '../../../../components/
 import type { DossierInstruction } from '../../../../components/dashboard/fiches/FichesPanel';
 import { FormulaireAnalyseView } from '../../../../components/dashboard/fiches/FormulaireAnalyseView';
 import { DocHeader, docStyles as styles } from '../../../../components/documents/DocumentKit';
-import { DocumentTransfert, MemoPca, PvComite } from '../../../../components/documents/Documents';
+import { DocumentTransfert, MemoPca, PvComite, RapportConformite } from '../../../../components/documents/Documents';
 import { ApiError, apiFetch } from '../../../../lib/api';
 
 const ROLES = ['AGENT', 'RESPONSABLE_CREDIT', 'ANALYSTE', 'CONFORMITE', 'DG', 'CA', 'ADMIN'];
@@ -51,6 +51,8 @@ function DocumentLoader({ id, docKey }: { id: string; docKey: string }) {
           payload: d.payload ?? {},
           client: d.client,
           agent: d.agent,
+          analyste: (d as { titulaires?: { analyste?: { displayName: string } | null } }).titulaires?.analyste ?? null,
+          conformite: (d as { titulaires?: { conformite?: { displayName: string } | null } }).titulaires?.conformite ?? null,
           analyse: d.analyseCf2 ? normalizeCf2Analyse(d.analyseCf2) : null,
           formulaires: d.formulaires,
           parametres: normalizeParametresImf(p),
@@ -96,6 +98,7 @@ function DocumentLoader({ id, docKey }: { id: string; docKey: string }) {
     transfert: <DocumentTransfert {...props} />,
     'pv-comite': <PvComite {...props} />,
     'memo-pca': <MemoPca {...props} />,
+    'rapport-conformite': <RapportConformite {...props} />,
     'formulaire-analyse': (
       <>
         <DocHeader institution={ctx.parametres.institution} />

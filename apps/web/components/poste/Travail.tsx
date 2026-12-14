@@ -609,6 +609,8 @@ function ListeEditable({
   onChange: (v: string[]) => void;
   ajout: string;
 }) {
+  // Focus sur la ligne qu'on vient d'ajouter (pas au premier rendu).
+  const [ajoutee, setAjoutee] = useState<number | null>(null);
   return (
     <div className={s.field}>
       <span className={s.label} id={`${id}-label`}>{label}</span>
@@ -620,6 +622,7 @@ function ListeEditable({
               className={`${s.textarea} ${deIa ? s.fieldIa : ''}`}
               rows={2}
               aria-label={`${label} ${i + 1}`}
+              autoFocus={ajoutee === i}
               value={v}
               disabled={!actif}
               onChange={(e) => onChange(valeurs.map((x, j) => (j === i ? e.target.value : x)))}
@@ -639,7 +642,10 @@ function ListeEditable({
         {!valeurs.length ? <p className={s.hint}>Aucune entrée.</p> : null}
         {actif ? (
           <div>
-            <button type="button" className={`${s.btn} ${s.btnSecondary} ${s.btnSmall}`} onClick={() => onChange([...valeurs, ''])}>
+            <button type="button" className={`${s.btn} ${s.btnSecondary} ${s.btnSmall}`} onClick={() => {
+                setAjoutee(valeurs.length);
+                onChange([...valeurs, '']);
+              }}>
               {ajout}
             </button>
           </div>
