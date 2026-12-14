@@ -326,7 +326,7 @@ export class WorkflowService {
   /** Conformité → RC : avis de conformité « Conforme » saisi par l'agent de conformité. */
   private async preconditionConformite(d: DossierWf, motif?: string | null): Promise<DecisionAEnregistrer> {
     const avisHumain = await this.formulaire(d.id, 'AVIS_CONFORMITE');
-    if (avisHumain.decision !== 'CONFORME') {
+    if (avisHumain.avis !== 'FAVORABLE') {
       throw new BadRequestException('Enregistrez l’avis de conformité « Conforme » avant de transmettre au RC');
     }
     const ouverts = avisHumain.constats.filter((c) => c.statut === 'NON_CONFORME');
@@ -340,7 +340,7 @@ export class WorkflowService {
     const divergent = verdict == null ? null : verdict !== 'CONFORME';
     this.exigerJustification(
       divergent,
-      motif || avisHumain.commentaire,
+      motif || avisHumain.commentaires,
       'Justification obligatoire : l’évaluation IA relève des points non conformes ou à vérifier',
     );
     const rapport = await this.formulaire(d.id, 'RAPPORT_ANALYSE');

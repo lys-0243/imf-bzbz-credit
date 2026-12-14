@@ -378,6 +378,7 @@ export function VueConformite({ avis, actif }: { avis: AvisIa<AvisConformiteIa>;
                   commentaire: x.commentaire,
                   references: x.sectionIds.map((sid) => (extrait(sid) ? referenceSection(extrait(sid)!) : '')).filter(Boolean).join(' ; '),
                   sectionIds: x.sectionIds,
+                  origine: 'manuel' as const,
                 })),
               });
               toast('Constats repris dans l’avis de conformité (onglet Décision)');

@@ -69,8 +69,18 @@ export const STATUT_CONSTAT_LABELS: Record<StatutConstat, string> = {
   A_VERIFIER: 'À vérifier',
 };
 
-export const DECISIONS_CONFORMITE = ['', 'CONFORME', 'NON_CONFORME'] as const;
-export type DecisionConformite = (typeof DECISIONS_CONFORMITE)[number];
+/** Avis de risque et conformité (modèle papier Bisou Bisou). */
+export const AVIS_CONFORMITE = ['', 'FAVORABLE', 'FAVORABLE_SOUS_RESERVE', 'DEFAVORABLE'] as const;
+export type AvisConformite = (typeof AVIS_CONFORMITE)[number];
+export const AVIS_CONFORMITE_LABELS: Record<Exclude<AvisConformite, ''>, string> = {
+  FAVORABLE: 'Favorable',
+  FAVORABLE_SOUS_RESERVE: 'Favorable sous réserve',
+  DEFAVORABLE: 'Défavorable',
+};
+
+/** `regle` : contrôle chiffré calculé ; `manuel` : constat tiré des manuels (RAG). */
+export const ORIGINES_CONSTAT = ['manuel', 'regle'] as const;
+export type OrigineConstat = (typeof ORIGINES_CONSTAT)[number];
 
 export type ConstatConformite = {
   id: string;
@@ -80,23 +90,67 @@ export type ConstatConformite = {
   /** Références des manuels citées (« Manuel de crédit §3.2 »). */
   references: string;
   sectionIds: string[];
+  origine: OrigineConstat;
 };
 
 export type AvisConformiteData = {
-  decision: DecisionConformite;
+  avis: AvisConformite;
+  /** Objet de la réserve (« de conformité du taux »), requis si sous réserve. */
+  reserve: string;
   constats: ConstatConformite[];
-  commentaire: string;
+  /** Rubrique « Commentaires » du rapport. */
+  commentaires: string;
+  /** A. Avis — faiblesses relevées. */
+  faiblesses: string[];
+  /** B. Recommandations. */
+  recommandations: string[];
+  lieu: string;
+  dateAvis: string;
+  signataire: string;
   avisIaId: string;
 };
 
 export function emptyAvisConformite(): AvisConformiteData {
-  return { decision: '', constats: [], commentaire: '', avisIaId: '' };
+  return {
+    avis: '',
+    reserve: '',
+    constats: [],
+    commentaires: '',
+    faiblesses: [],
+    recommandations: [],
+    lieu: 'Kinshasa',
+    dateAvis: '',
+    signataire: '',
+    avisIaId: '',
+  };
 }
+
+/** Ancien format : `decision` CONFORME / NON_CONFORME. */
+const AVIS_ANCIEN_FORMAT: Record<string, AvisConformite> = {
+  CONFORME: 'FAVORABLE',
+  NON_CONFORME: 'DEFAVORABLE',
+};
+
+const lignes = (v: unknown) =>
+  arr(v, (x) => str(x, 1000).trim(), 40)
+    .filter(Boolean)
+    .slice(0, 20);
 
 export function normalizeAvisConformite(raw: unknown): AvisConformiteData {
   const o = obj(raw);
+  const avis =
+    o.avis !== undefined
+      ? oneOf(o.avis, AVIS_CONFORMITE, '')
+      : (AVIS_ANCIEN_FORMAT[String(o.decision ?? '')] ?? '');
   return {
-    decision: oneOf(o.decision, DECISIONS_CONFORMITE, ''),
+    avis,
+    reserve: str(o.reserve, 300),
+    commentaires: str(o.commentaires ?? o.commentaire, 6000),
+    faiblesses: lignes(o.faiblesses),
+    recommandations: lignes(o.recommandations),
+    lieu: str(o.lieu, 120) || 'Kinshasa',
+    dateAvis: str(o.dateAvis, 40),
+    signataire: str(o.signataire, 200),
     constats: arr(
       o.constats,
       (c) => {
@@ -108,11 +162,11 @@ export function normalizeAvisConformite(raw: unknown): AvisConformiteData {
           commentaire: str(x.commentaire, 2000),
           references: str(x.references, 600),
           sectionIds: arr(x.sectionIds, (s) => str(s, 40), 10).filter(Boolean),
+          origine: oneOf(x.origine, ORIGINES_CONSTAT, 'manuel'),
         };
       },
       40,
     ),
-    commentaire: str(o.commentaire, 4000),
     avisIaId: str(o.avisIaId, 40),
   };
 }

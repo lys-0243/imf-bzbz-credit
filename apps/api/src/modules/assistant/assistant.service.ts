@@ -11,6 +11,7 @@ import {
 import { DossierEtat, Prisma, Role, StatutAvisIa, type AvisIa } from '@prisma/client';
 import {
   analyseIaSchema,
+  AVIS_CONFORMITE_LABELS,
   appliquerAjustementsIa,
   classerAgents,
   conformiteIaSchema,
@@ -958,9 +959,11 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         detail: rapportAnalyseManquants(rapport).join(', ') || 'complet',
       },
       {
-        label: 'Conformité validée',
-        ok: conformite.decision === 'CONFORME',
-        detail: conformite.decision ? `Avis : ${conformite.decision}${verdictIa ? ` (IA : ${verdictIa})` : ''}` : 'non saisi',
+        label: 'Avis de conformité favorable',
+        ok: conformite.avis === 'FAVORABLE' || conformite.avis === 'FAVORABLE_SOUS_RESERVE',
+        detail: conformite.avis
+          ? `Avis : ${AVIS_CONFORMITE_LABELS[conformite.avis]}${conformite.reserve ? ` ${conformite.reserve}` : ''}${verdictIa ? ` (IA : ${verdictIa})` : ''}`
+          : 'non saisi',
       },
       {
         label: 'Aucune non-conformité ouverte',
@@ -1013,7 +1016,8 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         conditions: masquerIdentite(rapport.conditions, ids),
       },
       conformite: {
-        decision: conformite.decision,
+        avis: conformite.avis,
+        reserve: masquerIdentite(conformite.reserve, ids),
         verdictIa,
         constats: conformite.constats.map((c) => ({ exigence: c.exigence, statut: c.statut })),
       },

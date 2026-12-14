@@ -642,24 +642,25 @@ export function AvisConformiteEditor({ d, actif }: { d: DossierPoste; actif: boo
             <select
               id="ac-dec"
               className={s.select}
-              value={a.decision}
+              value={a.avis}
               disabled={!actif}
               onChange={(e) => {
-                setA((x) => ({ ...x, decision: e.target.value as AvisConformiteData['decision'] }));
+                setA((x) => ({ ...x, avis: e.target.value as AvisConformiteData['avis'] }));
                 setModifie(true);
               }}
             >
               <option value="">—</option>
-              <option value="CONFORME">Conforme</option>
-              <option value="NON_CONFORME">Non conforme</option>
+              <option value="FAVORABLE">Favorable</option>
+              <option value="FAVORABLE_SOUS_RESERVE">Favorable sous réserve</option>
+              <option value="DEFAVORABLE">Défavorable</option>
             </select>
           </div>
           <div className={s.field}>
             <label className={s.label} htmlFor="ac-com">Commentaire</label>
-            <input id="ac-com" className={s.input} value={a.commentaire} disabled={!actif} onChange={(e) => { setA((x) => ({ ...x, commentaire: e.target.value })); setModifie(true); }} />
+            <input id="ac-com" className={s.input} value={a.commentaires} disabled={!actif} onChange={(e) => { setA((x) => ({ ...x, commentaires: e.target.value })); setModifie(true); }} />
           </div>
         </div>
-        {a.decision === 'CONFORME' && ouverts ? (
+        {a.avis === 'FAVORABLE' && ouverts ? (
           <p className={s.errorText}>Des constats sont encore « non conformes » : levez-les ou renvoyez le dossier à l’analyste.</p>
         ) : null}
         {erreur ? <p className={s.errorText}>{erreur}</p> : null}
