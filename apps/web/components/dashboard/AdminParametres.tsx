@@ -37,6 +37,8 @@ const INSTITUTION: Array<[keyof ParametresImf['institution'], string]> = [
   ['telephoneReclamations', 'Téléphone réclamations'],
   ['emailReclamations', 'E-mail réclamations'],
   ['villeSignature', 'Ville de signature'],
+  ['agence', 'Agence (mémo du Conseil)'],
+  ['codeAgence', 'Code agence (n° du mémo du Conseil)'],
 ];
 
 /** Champs en pourcentage (stockés en fraction, saisis en %). */

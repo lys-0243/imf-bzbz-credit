@@ -23,7 +23,7 @@ export type Brouillon = {
   decision: { recommandation: PronosticRecommandation; montant: string; dureeMois: string } | null;
   rapport: Partial<RapportAnalyseData> | null;
   constats: ConstatConformite[] | null;
-  pv: { montant: string; dureeMois: string; observations: string } | null;
+  pv: { montant: string; dureeMois: string; observations: string; conditionsCa?: string } | null;
 };
 
 const VIDE: Brouillon = {

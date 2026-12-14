@@ -95,6 +95,8 @@ export type ApproPcaData = {
   decision: DecisionComite;
   montantApprouve: string;
   dureeMois: string;
+  /** Condition posée par le Conseil (ex. versements quotidiens) : reportée dans la lettre et le contrat. */
+  conditionsCa: string;
   membres: MembreComite[];
 };
 
@@ -108,6 +110,7 @@ export function emptyApproPca(): ApproPcaData {
     decision: '',
     montantApprouve: '',
     dureeMois: '',
+    conditionsCa: '',
     membres: [newMembreComite()],
   };
 }
@@ -123,7 +126,27 @@ export function normalizeApproPca(raw: unknown): ApproPcaData {
     decision: oneOf(o.decision, DECISIONS_COMITE, ''),
     montantApprouve: str(o.montantApprouve, 40),
     dureeMois: str(o.dureeMois, 20),
+    conditionsCa: str(o.conditionsCa, 2000).trim(),
     membres: normalizeMembres(o.membres),
+  };
+}
+
+/** Numéro proposé du mémo : « 3/CDT-AGR/BTL/06/2026 » (rang dans l’année, produit, agence, mois, année). */
+export function numeroMemoConseil(p: { ordre: number; produitCode: string; codeAgence: string; date: Date }): string {
+  const mois = String(p.date.getMonth() + 1).padStart(2, '0');
+  return `${p.ordre}/CDT-${p.produitCode.trim().toUpperCase()}/${p.codeAgence.trim().toUpperCase()}/${mois}/${p.date.getFullYear()}`;
+}
+
+/** Préremplit le mémo à l’entrée au Conseil, sans jamais écraser une saisie. */
+export function preremplirApproPca(
+  memo: ApproPcaData,
+  valeurs: Pick<ApproPcaData, 'numeroMemo' | 'agence' | 'dateDemande'>,
+): ApproPcaData {
+  return {
+    ...memo,
+    numeroMemo: memo.numeroMemo.trim() || valeurs.numeroMemo,
+    agence: memo.agence.trim() || valeurs.agence,
+    dateDemande: memo.dateDemande.trim() || valeurs.dateDemande,
   };
 }
 

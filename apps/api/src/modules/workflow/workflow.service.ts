@@ -21,7 +21,9 @@ import {
   ETAPE_DU_TYPE_AVIS,
   montantSouhaiteFromPayload,
   normalizeFormulaire,
+  numeroMemoConseil,
   peutRetirerDossier,
+  preremplirApproPca,
   rapportAnalyseManquants,
   routageApprobationDirection,
   TRANSITIONS_AUTORISEES,
@@ -472,11 +474,46 @@ export class WorkflowService {
       if (to === DossierEtat.A_DECAISSER && accorde) {
         await this.outbox.enqueueTx(tx, d.id, accorde);
       }
+      if (to === DossierEtat.CONSEIL) await this.preparerMemoConseil(tx, d.id);
       return r;
     });
     if (to === DossierEtat.A_DECAISSER) void this.outbox.traiterFile();
 
     return { id: d.id, etat: to, nature: regle.nature };
+  }
+
+  /**
+   * Entrée au Conseil : propose le n° du mémo (rang dans l’année, produit, agence),
+   * l’agence et la date de la demande. Le Conseil peut tout corriger ; une saisie existante est gardée.
+   */
+  private async preparerMemoConseil(tx: Prisma.TransactionClient, dossierId: string) {
+    const maintenant = new Date();
+    const existant = await tx.dossierFormulaire.findUnique({
+      where: { dossierId_code: { dossierId, code: 'APPRO_PCA' } },
+    });
+    const memo = normalizeFormulaire('APPRO_PCA', existant?.data);
+    if (memo.numeroMemo.trim() && memo.agence.trim() && memo.dateDemande.trim()) return;
+    const debutAnnee = new Date(maintenant.getFullYear(), 0, 1);
+    const [dossier, memosAnnee, params] = await Promise.all([
+      tx.dossier.findUnique({ where: { id: dossierId }, select: { produit: { select: { code: true } } } }),
+      tx.dossierFormulaire.count({ where: { code: 'APPRO_PCA', createdAt: { gte: debutAnnee }, dossierId: { not: dossierId } } }),
+      this.parametres.get(),
+    ]);
+    const data = preremplirApproPca(memo, {
+      numeroMemo: numeroMemoConseil({
+        ordre: memosAnnee + 1,
+        produitCode: dossier?.produit?.code ?? 'CRD',
+        codeAgence: params.institution.codeAgence,
+        date: maintenant,
+      }),
+      agence: params.institution.agence,
+      dateDemande: maintenant.toISOString().slice(0, 10),
+    });
+    await tx.dossierFormulaire.upsert({
+      where: { dossierId_code: { dossierId, code: 'APPRO_PCA' } },
+      create: { dossierId, code: 'APPRO_PCA', data: data as unknown as Prisma.InputJsonValue },
+      update: { data: data as unknown as Prisma.InputJsonValue },
+    });
   }
 
   /** Compatibilité avec l'ancien endpoint de transition. */

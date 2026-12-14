@@ -1,6 +1,7 @@
 import {
   DECISION_COMITE_LABELS,
   buildDocumentsContexte,
+  tauxFraisDossierMemo,
   type DossierContexte,
 } from '@imf/shared';
 import {
@@ -166,6 +167,7 @@ export function MemoPca({ ctx, doc }: DocProps) {
       </table>
       <table className={styles.table}>
         <tbody>
+          {demande.business.nom ? <tr><th>Commerce</th><td>{demande.business.nom}</td></tr> : null}
           <tr><th>Nom du client</th><td>{demandeur.nomComplet}</td></tr>
           <tr><th>Prêt sollicité</th><td>{money(demande.montant, devise)} — {blank(demande.dureeMois)} mois</td></tr>
           <tr><th>But de l’investissement</th><td>{blank(demande.commentaireBut || demande.but)}</td></tr>
@@ -176,10 +178,14 @@ export function MemoPca({ ctx, doc }: DocProps) {
         Le comité de crédit a proposé le montant de {money(Number(pv.montantApprouve) || null, devise)} pour {blank(pv.dureeMois)} mois, au taux d’intérêt de {pct(conditions.tauxMensuel)}.
       </P>
       <h2 className={styles.subtitle}>Conditions de déboursement</h2>
+      <P>
+        Le/la client(e) doit payer {pct(tauxFraisDossierMemo(ctx.parametres), 1)} de frais de dossier + {pct(ctx.parametres.conditions.tvaPct, 0)} de TVA.
+      </P>
       <ul className={styles.list}>
         <li>Caution : {money(conditions.frais?.caution, devise)} ; frais de dossier : {money(conditions.frais?.fraisDossier, devise)}</li>
         <li>Frais de décaissement : {money(conditions.frais?.fraisDecaissement, devise)} ; TVA : {money(conditions.frais?.tva, devise)}</li>
       </ul>
+      <P>Nom et signature du responsable : ________________________________</P>
       <h2 className={styles.subtitle}>Observation et commentaire des membres du Conseil d’administration</h2>
       <P>{blank(pca.observationsCa)}</P>
       <h2 className={styles.subtitle}>Décision du Conseil d’administration</h2>
@@ -187,6 +193,11 @@ export function MemoPca({ ctx, doc }: DocProps) {
         <strong>{pca.decision ? DECISION_COMITE_LABELS[pca.decision] : 'Approuvé / Reporté / Rejeté'}</strong>
         {pca.decision === 'APPROUVE' ? ` — montant approuvé : ${money(conditions.montant, devise)} ; durée approuvée : ${blank(conditions.dureeMois)} mois.` : ''}
       </P>
+      {pca.conditionsCa ? (
+        <P>
+          <strong>Condition du Conseil :</strong> {pca.conditionsCa}
+        </P>
+      ) : null}
       <Membres titre="Membres" membres={pca.membres} />
     </>
   );
