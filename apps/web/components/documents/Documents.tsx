@@ -1,6 +1,9 @@
 import {
+  AVIS_CONFORMITE_LABELS,
   DECISION_COMITE_LABELS,
   buildDocumentsContexte,
+  identificationConformite,
+  normalizeAvisConformite,
   tauxFraisDossierMemo,
   type DossierContexte,
 } from '@imf/shared';
@@ -199,6 +202,64 @@ export function MemoPca({ ctx, doc }: DocProps) {
         </P>
       ) : null}
       <Membres titre="Membres" membres={pca.membres} />
+    </>
+  );
+}
+
+/** Rapport de risques et conformité (modèle papier Bisou Bisou). */
+export function RapportConformite({ ctx, doc }: DocProps) {
+  const a = normalizeAvisConformite(ctx.formulaires.AVIS_CONFORMITE);
+  const id = identificationConformite(ctx);
+  const m = (v: number | null) => (v == null ? blank(null) : money(v, id.devise));
+  const avis = a.avis
+    ? `${AVIS_CONFORMITE_LABELS[a.avis]}${a.avis === 'FAVORABLE_SOUS_RESERVE' && a.reserve ? ` ${a.reserve}` : ''}.`
+    : blank(null);
+  return (
+    <>
+      <DocHeader institution={doc.institution} />
+      <h1 className={styles.title}>Contrôle de risques et conformité</h1>
+      <h2 className={styles.subtitle}>Identification du dossier</h2>
+      <table className={styles.table}>
+        <tbody>
+          <tr><th>Nom, Postnom et Prénom du client</th><td colSpan={3}>{blank(id.client)}</td></tr>
+          <tr><th>Nom, Postnom et Prénom de l’agent de crédit</th><td colSpan={3}>{blank(id.agent)}</td></tr>
+          <tr><th>Noms de l’analyste de crédit</th><td colSpan={3}>{blank(id.analyste)}</td></tr>
+          <tr><th>Secteur d’activités à financer</th><td colSpan={3}>{blank(id.secteur)}</td></tr>
+          <tr><th>N° de compte du client</th><td>{blank(id.numeroCompte)}</td><th>N° du dossier</th><td>{blank(id.numeroDossier)}</td></tr>
+          <tr><th>Montant sollicité</th><td>{m(id.montantSollicite)}</td><th>Garantie proposée</th><td>{blank(id.garantieProposee)}</td></tr>
+          <tr><th>Montant proposé</th><td>{m(id.montantPropose)}</td><th>Durée</th><td>{id.dureeMois != null ? `${id.dureeMois} mois` : blank(null)}</td></tr>
+          <tr><th>Cycle</th><td>{blank(id.cycle)}</td><th>Fréquence de remboursement</th><td>{id.frequence}</td></tr>
+          <tr><th>Taux d’intérêt</th><td colSpan={3}>{id.tauxMensuel != null ? `${pct(id.tauxMensuel)} dégressif` : blank(null)}</td></tr>
+        </tbody>
+      </table>
+      <h2 className={styles.subtitle}>Commentaires</h2>
+      {a.commentaires.trim()
+        ? a.commentaires.split(/\n+/).map((l, i) => <P key={i}>{l}</P>)
+        : <P>{blank(null)}</P>}
+      {a.faiblesses.length ? (
+        <P>
+          Toutefois, sur le plan de conformité, <strong>les faiblesses suivantes ont été relevées</strong> :
+        </P>
+      ) : null}
+      <h2 className={styles.subtitle}>A. Avis</h2>
+      {a.faiblesses.length ? (
+        <ol className={styles.list}>
+          {a.faiblesses.map((f, i) => <li key={i}>{f}</li>)}
+        </ol>
+      ) : <P>Aucune faiblesse relevée.</P>}
+      <h2 className={styles.subtitle}>B. Recommandations</h2>
+      {a.recommandations.length ? (
+        <ol className={styles.list}>
+          {a.recommandations.map((r, i) => <li key={i}>{r}</li>)}
+        </ol>
+      ) : <P>Aucune recommandation.</P>}
+      <P>
+        <strong>Avis de risque et conformité : {avis}</strong>
+      </P>
+      <P>
+        <strong>Fait à {blank(a.lieu)}, le {dateFr(a.dateAvis)}</strong>
+      </P>
+      <Signatures items={[{ titre: 'Nom et signature', nom: a.signataire || ctx.conformite?.displayName || '' }]} />
     </>
   );
 }

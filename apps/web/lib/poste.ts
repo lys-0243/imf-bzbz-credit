@@ -17,6 +17,7 @@ import type {
   TypeAvisIa,
   AjustementScore,
 } from '@imf/shared';
+import { normalizeCf2Analyse, normalizeFormulaires, type DossierContexte, type ParametresImf } from '@imf/shared';
 import { apiFetch } from './api';
 import type { DossierDetailData } from '../components/dashboard/DossierDetailView';
 
@@ -267,3 +268,24 @@ export const ROLE_LABELS: Record<string, string> = {
   CA: 'Conseil d’administration',
   ADMIN: 'Administrateur',
 };
+
+/** Contexte calculé du dossier (identification et contrôles du rapport de conformité). */
+export function contexteDossier(d: DossierPoste, parametres: ParametresImf): DossierContexte {
+  const x = d as DossierPoste & { nouveauClient?: boolean | null; produit?: { famille?: string } | null };
+  return {
+    id: d.id,
+    reference: d.reference,
+    etat: d.etat,
+    createdAt: d.createdAt ?? '',
+    produit: { code: d.produit?.code ?? '', label: d.produit?.label ?? '', famille: x.produit?.famille ?? '' },
+    payload: (d.payload ?? {}) as Record<string, any>,
+    client: { fullName: d.client.fullName },
+    agent: d.titulaires.agent,
+    analyste: d.titulaires.analyste,
+    conformite: d.titulaires.conformite,
+    analyse: d.analyseCf2 ? normalizeCf2Analyse(d.analyseCf2) : null,
+    formulaires: normalizeFormulaires(d.formulaires ?? {}),
+    parametres,
+    nouveauClient: x.nouveauClient ?? null,
+  };
+}

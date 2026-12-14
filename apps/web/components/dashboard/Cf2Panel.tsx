@@ -19,6 +19,7 @@ import {
   type Cf2Analyse,
   type Cf2DepensesFamiliales,
   type Cf2SectionKey,
+  champsManquantsCf22,
 } from '@imf/shared';
 import { dashStyles as styles } from './DashboardShell';
 import { AmountField, FormBlock, FormRow, formatMoney } from './FormKit';
@@ -168,6 +169,8 @@ export function Cf2Panel({
 }: Props) {
   const toast = useToast();
   const [section, setSection] = useState<Cf2SectionKey>('cf21');
+  /** CF2.2 : après un enregistrement, les valeurs manquantes restent signalées (et s'effacent une fois remplies). */
+  const [cf22Signale, setCf22Signale] = useState(false);
   const [form, setForm] = useState<Cf2Analyse>(() =>
     normalizeCf2Analyse(analyse),
   );
@@ -278,6 +281,14 @@ export function Cf2Panel({
     try {
       await onSave(patch);
       dirtySectionsRef.current.delete(which);
+      if (which === 'cf22') {
+        setCf22Signale(true);
+        const n = champsManquantsCf22(snapshot.cf22).size;
+        if (n) {
+          toast.success(`CF2.2 enregistrée (brouillon) : ${n} valeur${n > 1 ? 's' : ''} manquante${n > 1 ? 's' : ''} en rouge.`);
+          return;
+        }
+      }
       toast.success(labels[which]);
     } catch (e) {
       toast.error(
@@ -824,6 +835,7 @@ export function Cf2Panel({
           busy={busy}
           onChange={patchCf22}
           onSave={onSave ? () => handleSaveSection('cf22') : undefined}
+          manquants={cf22Signale && !disabled ? champsManquantsCf22(form.cf22) : null}
         />
       ) : section === 'cf23' ? (
         <Cf23Section

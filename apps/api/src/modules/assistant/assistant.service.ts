@@ -9,8 +9,15 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { DossierEtat, Prisma, Role, StatutAvisIa, type AvisIa } from '@prisma/client';
+import { INCLUDE_CONTEXTE, versDossierContexte } from '../dossiers/dossier-contexte';
 import {
   analyseIaSchema,
+  AVIS_CONFORMITE_LABELS,
+  avecControlesRecalcules,
+  controlesConformite,
+  identificationConformite,
+  premierJetParRegles,
+  type PremierJetConformite,
   appliquerAjustementsIa,
   classerAgents,
   conformiteIaSchema,
@@ -802,16 +809,15 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       this.manuels.manuelsActifs(),
       this.prisma.dossier.findUnique({
         where: { id: dossierId },
-        include: {
-          produit: true,
-          formulaires: { where: { code: 'RAPPORT_ANALYSE' } },
-          decisions: { orderBy: { createdAt: 'asc' } },
-        },
+        include: { ...INCLUDE_CONTEXTE, decisions: { orderBy: { createdAt: 'asc' } } },
       }),
       this.identifiants(dossierId),
     ]);
     if (!d) throw new NotFoundException('Dossier introuvable');
-    const rapport = normalizeFormulaire('RAPPORT_ANALYSE', d.formulaires[0]?.data);
+    const dossierCtx = versDossierContexte(d, await this.parametres.get());
+    const rapport = dossierCtx.formulaires.RAPPORT_ANALYSE;
+    const identification = identificationConformite(dossierCtx);
+    const controles = controlesConformite(dossierCtx);
 
     const extraits: Array<ExtraitManuel & { code: string }> = [];
     const vus = new Set<string>();
@@ -845,6 +851,20 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         montant: x.montantRetenu,
         dureeMois: x.dureeRetenueMois,
       })),
+      // Bloc d'identification sans données nominatives (client, agent, analyste, compte).
+      identification: {
+        secteur: identification.secteur,
+        devise: identification.devise,
+        montantSollicite: identification.montantSollicite,
+        montantPropose: identification.montantPropose,
+        cautionCash: identification.cautionCash,
+        garantieProposee: identification.garantieProposee,
+        cycle: identification.cycle,
+        dureeMois: identification.dureeMois,
+        frequence: identification.frequence,
+        tauxMensuel: identification.tauxMensuel,
+      },
+      controlesChiffres: controles.map((c) => ({ exigence: c.exigence, statut: c.statut, commentaire: c.commentaire })),
       extraits: extraits.map((x) => ({
         id: x.code,
         reference: referenceSection(x),
@@ -852,17 +872,37 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         texte: x.contenu.slice(0, 4000),
       })),
     };
-    return { entree, extraits, manuelsActifs };
+    return { entree, extraits, manuelsActifs, controles };
   }
 
   private async conformite(dossierId: string): Promise<Resultat> {
-    const { entree, extraits, manuelsActifs } = await this.entreeConformite(dossierId);
+    const { entree, extraits, manuelsActifs, controles } = await this.entreeConformite(dossierId);
     const sources = {
       manuels: manuelsActifs.map((m) => ({ id: m.id, titre: m.titre, version: m.version })),
       sections: extraits.map((x) => ({ code: x.code, sectionId: x.sectionId, reference: referenceSection(x) })),
     };
-    const base = (verdict: AvisConformiteIa['verdict'], constats: ConstatIa[], resume: string, retirees = 0): AvisConformiteIa => ({
+    const base = (
+      verdict: AvisConformiteIa['verdict'],
+      constats: ConstatIa[],
+      resume: string,
+      retirees = 0,
+      jet?: PremierJetConformite,
+    ): AvisConformiteIa => ({
       verdict,
+      // Repli par règles : non-conformités des contrôles chiffrés et des constats.
+      ...(jet ??
+        premierJetParRegles([
+          ...controles,
+          ...constats.map((c, i) => ({
+            id: `C${i + 1}`,
+            exigence: c.exigence,
+            statut: c.statut,
+            commentaire: c.commentaire,
+            references: '',
+            sectionIds: [],
+            origine: 'manuel' as const,
+          })),
+        ])),
       constats: constats.map((c) => ({
         ...c,
         sectionIds: c.sectionIds.map((code) => extraits.find((x) => x.code === code)?.sectionId ?? code),
@@ -889,7 +929,12 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       const verdict = constats.length ? verdictDesConstats(constats) : ia.data.verdict;
       return {
         entree,
-        contenu: base(verdict, constats, ia.data.resume, retirees),
+        contenu: base(verdict, constats, ia.data.resume, retirees, {
+          commentaires: ia.data.commentaires,
+          faiblesses: ia.data.faiblesses,
+          recommandations: ia.data.recommandations,
+          avisSuggere: ia.data.avisSuggere,
+        }),
         source: 'IA',
         modele: ia.modele,
         erreurIa: null,
@@ -921,8 +966,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       this.prisma.dossier.findUnique({
         where: { id: dossierId },
         include: {
-          produit: true,
-          formulaires: { where: { code: { in: ['RAPPORT_ANALYSE', 'AVIS_CONFORMITE', 'DECISION_COMITE', 'APPRO_PCA'] } } },
+          ...INCLUDE_CONTEXTE,
           decisions: { orderBy: { createdAt: 'asc' } },
           transitions: { orderBy: { createdAt: 'asc' } },
           avisIa: { where: { statut: StatutAvisIa.PRET }, orderBy: { createdAt: 'desc' } },
@@ -935,7 +979,11 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const f = <K extends 'RAPPORT_ANALYSE' | 'AVIS_CONFORMITE' | 'DECISION_COMITE' | 'APPRO_PCA'>(code: K) =>
       normalizeFormulaire(code, d.formulaires.find((x) => x.code === code)?.data);
     const rapport = f('RAPPORT_ANALYSE');
-    const conformite = f('AVIS_CONFORMITE');
+    // Contrôles chiffrés recalculés : l'état réel du dossier, pas le dernier enregistrement.
+    const conformite = avecControlesRecalcules(
+      f('AVIS_CONFORMITE'),
+      controlesConformite(versDossierContexte(d, params)),
+    );
     const pv = f('DECISION_COMITE');
     const pca = f('APPRO_PCA');
     const score = d.scoreReasons as { retenu?: ScoreCredit; valideLe?: string } | null;
@@ -958,9 +1006,11 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         detail: rapportAnalyseManquants(rapport).join(', ') || 'complet',
       },
       {
-        label: 'Conformité validée',
-        ok: conformite.decision === 'CONFORME',
-        detail: conformite.decision ? `Avis : ${conformite.decision}${verdictIa ? ` (IA : ${verdictIa})` : ''}` : 'non saisi',
+        label: 'Avis de conformité favorable',
+        ok: conformite.avis === 'FAVORABLE' || conformite.avis === 'FAVORABLE_SOUS_RESERVE',
+        detail: conformite.avis
+          ? `Avis : ${AVIS_CONFORMITE_LABELS[conformite.avis]}${conformite.reserve ? ` ${conformite.reserve}` : ''}${verdictIa ? ` (IA : ${verdictIa})` : ''}`
+          : 'non saisi',
       },
       {
         label: 'Aucune non-conformité ouverte',
@@ -1013,7 +1063,8 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         conditions: masquerIdentite(rapport.conditions, ids),
       },
       conformite: {
-        decision: conformite.decision,
+        avis: conformite.avis,
+        reserve: masquerIdentite(conformite.reserve, ids),
         verdictIa,
         constats: conformite.constats.map((c) => ({ exigence: c.exigence, statut: c.statut })),
       },

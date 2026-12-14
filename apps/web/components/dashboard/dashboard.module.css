@@ -4166,3 +4166,24 @@
   color: var(--imf-muted);
   white-space: nowrap;
 }
+
+/* CF2.2 : valeur manquante signalée à l'enregistrement du brouillon. */
+.cf1FormControl[aria-invalid='true'],
+.cf1AmountField:has(.cf1FormControl[aria-invalid='true']) {
+  border-color: var(--imf-danger-fg);
+  background: var(--imf-danger-bg);
+}
+
+.cf1AmountField .cf1FormControl[aria-invalid='true'] {
+  border-color: transparent;
+}
+
+.cf22Manquants {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--imf-danger-border);
+  border-radius: var(--imf-radius);
+  background: var(--imf-danger-bg);
+  color: var(--imf-danger-fg);
+  font-size: 0.9rem;
+}

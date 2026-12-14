@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { DossierEtat, PronosticRecommandation, RapportAnalyseData, ConstatConformite } from '@imf/shared';
+import type { DossierEtat, PronosticRecommandation, RapportAnalyseData, ConstatConformite, PremierJetConformite } from '@imf/shared';
 
 /**
  * Brouillon de décision partagé entre le copilote IA (qui propose) et la
@@ -22,7 +22,8 @@ export type Brouillon = {
   action: DossierEtat | null;
   decision: { recommandation: PronosticRecommandation; montant: string; dureeMois: string } | null;
   rapport: Partial<RapportAnalyseData> | null;
-  constats: ConstatConformite[] | null;
+  /** Reprise du copilote conformité : constats des manuels et premier jet du rapport. */
+  conformite: { constats: ConstatConformite[]; jet: PremierJetConformite | null } | null;
   pv: { montant: string; dureeMois: string; observations: string; conditionsCa?: string } | null;
 };
 
@@ -32,7 +33,7 @@ const VIDE: Brouillon = {
   action: null,
   decision: null,
   rapport: null,
-  constats: null,
+  conformite: null,
   pv: null,
 };
 

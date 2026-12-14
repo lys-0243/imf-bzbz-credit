@@ -269,17 +269,39 @@ export class DemandesService {
       });
     }
 
-    return this.findOne(user, dossier.id);
+    const cree = await this.charger(dossier.id);
+    return { ...cree, editable: cree.agentValideAt == null };
   }
 
-  private assertReceptionOwns(
+  /**
+   * Réception : seulement les dossiers qu'elle a créés. Agent : seulement ceux
+   * qui lui sont affectés, et rien avant la signature de l'acte d'engagement
+   * (même règle que DocumentsService.assertCanAccessDossier).
+   */
+  private assertPeutAcceder(
     user: AuthUser,
-    dossier: { createdById: string | null },
+    dossier: { createdById: string | null; agentId: string | null; etat: DossierEtat },
   ) {
-    if (user.role !== Role.RECEPTION) return;
-    if (dossier.createdById !== user.id) {
+    if (user.role === Role.RECEPTION && dossier.createdById !== user.id) {
       throw new ForbiddenException('Dossier non créé par cet utilisateur');
     }
+    if (user.role === Role.AGENT) {
+      if (dossier.agentId !== user.id) {
+        throw new ForbiddenException('Dossier non assigné à cet agent');
+      }
+      if (dossier.etat === DossierEtat.ENGAGEMENT) {
+        throw new ForbiddenException('Acte d’engagement à signer');
+      }
+    }
+  }
+
+  /** Filtre de liste équivalent à assertPeutAcceder. */
+  private filtreVisibilite(user: AuthUser): Prisma.DossierWhereInput {
+    if (user.role === Role.RECEPTION) return { createdById: user.id };
+    if (user.role === Role.AGENT) {
+      return { agentId: user.id, etat: { not: DossierEtat.ENGAGEMENT } };
+    }
+    return {};
   }
 
   async search(user: AuthUser, q?: string) {
@@ -296,8 +318,7 @@ export class DemandesService {
         }
       : undefined;
     const where: Prisma.DossierWhereInput = {
-      ...(user.role === Role.RECEPTION ? { createdById: user.id } : {}),
-      ...(termFilter ?? {}),
+      AND: [this.filtreVisibilite(user), ...(termFilter ? [termFilter] : [])],
     };
     const rows = await this.prisma.dossier.findMany({
       where,
@@ -316,6 +337,13 @@ export class DemandesService {
   }
 
   async findOne(user: AuthUser, id: string) {
+    const d = await this.charger(id);
+    this.assertPeutAcceder(user, d);
+    return { ...d, editable: d.agentValideAt == null };
+  }
+
+  /** Lecture sans contrôle d'accès : réservée au retour de `create` (le créateur vient de l'écrire). */
+  private async charger(id: string) {
     const d = await this.prisma.dossier.findUnique({
       where: { id },
       include: {
@@ -324,8 +352,7 @@ export class DemandesService {
       },
     });
     if (!d) throw new NotFoundException('Dossier introuvable');
-    this.assertReceptionOwns(user, d);
-    return { ...d, editable: d.agentValideAt == null };
+    return d;
   }
 
   async update(user: AuthUser, id: string, payloadRaw: unknown) {
@@ -334,7 +361,7 @@ export class DemandesService {
       include: { produit: true },
     });
     if (!existing) throw new NotFoundException('Dossier introuvable');
-    this.assertReceptionOwns(user, existing);
+    this.assertPeutAcceder(user, existing);
     if (existing.agentValideAt != null) {
       throw new ForbiddenException(
         "Dossier déjà validé par l'agent — modification interdite",
@@ -379,7 +406,7 @@ export class DemandesService {
   async timeline(user: AuthUser, id: string) {
     const d = await this.prisma.dossier.findUnique({ where: { id } });
     if (!d) throw new NotFoundException('Dossier introuvable');
-    this.assertReceptionOwns(user, d);
+    this.assertPeutAcceder(user, d);
     return this.prisma.transition.findMany({
       where: { dossierId: id },
       orderBy: { createdAt: 'asc' },

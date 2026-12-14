@@ -6,6 +6,12 @@ import {
   MOTIF_ECART_AFFECTATION_LABELS,
   MOTIF_ECART_MIN_CARACTERES,
   MOTIFS_ECART_AFFECTATION,
+  AVIS_CONFORMITE_LABELS,
+  blocageTransmissionConformite,
+  controlesConformite,
+  fusionnerConstatsRepris,
+  fusionnerPremierJet,
+  identificationConformite,
   NOM_ASSISTANT_IA,
   normalizeAvisConformite,
   normalizeRapportAnalyse,
@@ -15,13 +21,16 @@ import {
   STATUTS_CONSTAT,
   STATUT_CONSTAT_LABELS,
   type AvisConformiteData,
+  type IdentificationConformite,
+  type ParametresImf,
   type MotifEcartAffectation,
   type PilierScore,
   type RapportAnalyseData,
   type SuggestionAgents,
 } from '@imf/shared';
 import { ApiError, apiFetch } from '../../lib/api';
-import { money, rafraichir, useApi, useAvis, type ApercuScore, type DossierPoste } from '../../lib/poste';
+import { useAuth } from '../../lib/auth';
+import { contexteDossier, money, rafraichir, useApi, useAvis, type ApercuScore, type DossierPoste } from '../../lib/poste';
 import { useBrouillon } from './brouillon';
 import { PiliersBars, ScoreRing } from './SyntheseDecision';
 import s from './poste.module.css';
@@ -553,32 +562,161 @@ export function RapportEditor({ d, actif }: { d: DossierPoste; actif: boolean })
   );
 }
 
-// ── Avis de conformité ─────────────────────────────────────
+// ── Avis de conformité (rapport de risques et conformité) ──
+
+const taux = (t: number | null) => (t == null ? '—' : `${String(Math.round(t * 10000) / 100).replace('.', ',')} %`);
+
+function IdentificationConformiteTable({ id }: { id: IdentificationConformite }) {
+  const m = (v: number | null) => (v == null ? '—' : `${money(v)} ${id.devise}`);
+  const lignes: Array<[string, string]> = [
+    ['Client', id.client || '—'],
+    ['Agent de crédit', id.agent || '—'],
+    ['Analyste de crédit', id.analyste || '—'],
+    ['Secteur d’activités à financer', id.secteur || '—'],
+    ['N° de compte / N° du dossier', `${id.numeroCompte || '—'} / ${id.numeroDossier || '—'}`],
+    ['Montant sollicité / proposé', `${m(id.montantSollicite)} / ${m(id.montantPropose)}`],
+    ['Garantie proposée', id.garantieProposee || '—'],
+    ['Cycle / Durée', `${id.cycle ?? '—'} / ${id.dureeMois != null ? `${id.dureeMois} mois` : '—'}`],
+    ['Fréquence / Taux d’intérêt', `${id.frequence} / ${taux(id.tauxMensuel)} dégressif`],
+  ];
+  return (
+    <table className={s.table}>
+      <tbody>
+        {lignes.map(([k, v]) => (
+          <tr key={k}>
+            <th scope="row">{k}</th>
+            <td>{v}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function ListeEditable({
+  id,
+  label,
+  valeurs,
+  actif,
+  deIa,
+  onChange,
+  ajout,
+}: {
+  id: string;
+  label: string;
+  valeurs: string[];
+  actif: boolean;
+  deIa: boolean;
+  onChange: (v: string[]) => void;
+  ajout: string;
+}) {
+  // Focus sur la ligne qu'on vient d'ajouter (pas au premier rendu).
+  const [ajoutee, setAjoutee] = useState<number | null>(null);
+  return (
+    <div className={s.field}>
+      <span className={s.label} id={`${id}-label`}>{label}</span>
+      <div className={`${s.stack} imf-gap-10`} role="group" aria-labelledby={`${id}-label`}>
+        {valeurs.map((v, i) => (
+          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'start' }}>
+            <span className={s.hint} style={{ minWidth: 18, paddingTop: 8 }}>{i + 1}.</span>
+            <textarea
+              className={`${s.textarea} ${deIa ? s.fieldIa : ''}`}
+              rows={2}
+              aria-label={`${label} ${i + 1}`}
+              autoFocus={ajoutee === i}
+              value={v}
+              disabled={!actif}
+              onChange={(e) => onChange(valeurs.map((x, j) => (j === i ? e.target.value : x)))}
+            />
+            {actif ? (
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnSecondary} ${s.btnSmall}`}
+                aria-label={`Retirer ${label} ${i + 1}`}
+                onClick={() => onChange(valeurs.filter((_, j) => j !== i))}
+              >
+                Retirer
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {!valeurs.length ? <p className={s.hint}>Aucune entrée.</p> : null}
+        {actif ? (
+          <div>
+            <button type="button" className={`${s.btn} ${s.btnSecondary} ${s.btnSmall}`} onClick={() => {
+                setAjoutee(valeurs.length);
+                onChange([...valeurs, '']);
+              }}>
+              {ajout}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 export function AvisConformiteEditor({ d, actif }: { d: DossierPoste; actif: boolean }) {
   const { brouillon, maj, toast } = useBrouillon();
-  const [a, setA] = useState<AvisConformiteData>(normalizeAvisConformite(d.formulaires?.AVIS_CONFORMITE));
+  const { user } = useAuth();
+  const parametres = useApi<ParametresImf>('/parametres');
+  const ctx = useMemo(() => (parametres.data ? contexteDossier(d, parametres.data) : null), [d, parametres.data]);
+  const identification = useMemo(() => (ctx ? identificationConformite(ctx) : null), [ctx]);
+  const controles = useMemo(() => (ctx ? controlesConformite(ctx) : []), [ctx]);
+  const [a, setA] = useState<AvisConformiteData>(() => normalizeAvisConformite(d.formulaires?.AVIS_CONFORMITE));
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [deIa, setDeIa] = useState(false);
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [modifie, setModifie] = useState(false);
   const { avis } = useAvis(d.id, 'CONFORMITE');
 
-  useEffect(() => {
-    if (brouillon.constats) {
-      setA((x) => ({ ...x, constats: brouillon.constats!, avisIaId: avis?.id ?? x.avisIaId }));
-      setModifie(true);
-      maj({ constats: null });
-    }
-  }, [brouillon.constats, maj, avis?.id]);
+  // Contrôles chiffrés toujours recalculés depuis le dossier (des faits, non éditables) ;
+  // ils remplacent ceux enregistrés auparavant.
+  const constats = useMemo(
+    () => [...controles, ...a.constats.filter((c) => c.origine !== 'regle')],
+    [a.constats, controles],
+  );
 
-  const ouverts = a.constats.filter((c) => c.statut === 'NON_CONFORME').length;
+  useEffect(() => {
+    if (!brouillon.conformite) return;
+    const { constats: repris, jet } = brouillon.conformite;
+    setA((x) => {
+      // Les constats déjà traités par la conformité gardent leur statut et leur justification.
+      const avecConstats = { ...x, constats: fusionnerConstatsRepris(x.constats, repris), avisIaId: avis?.id ?? x.avisIaId };
+      return jet ? fusionnerPremierJet(avecConstats, jet) : avecConstats;
+    });
+    if (jet) {
+      setSuggestion(AVIS_CONFORMITE_LABELS[jet.avisSuggere]);
+      setDeIa(true);
+    }
+    setModifie(true);
+    maj({ conformite: null });
+  }, [brouillon.conformite, maj, avis?.id]);
+
+  const set = <K extends keyof AvisConformiteData>(k: K, v: AvisConformiteData[K]) => {
+    setA((x) => ({ ...x, [k]: v }));
+    setModifie(true);
+  };
+  const complet: AvisConformiteData = {
+    ...a,
+    constats,
+    faiblesses: a.faiblesses.map((x) => x.trim()).filter(Boolean),
+    recommandations: a.recommandations.map((x) => x.trim()).filter(Boolean),
+    dateAvis: a.dateAvis || new Date().toISOString().slice(0, 10),
+    signataire: a.signataire || d.titulaires.conformite?.displayName || user?.displayName || '',
+  };
+  const blocage = blocageTransmissionConformite(complet);
+  const ouverts = constats.filter((c) => c.statut === 'NON_CONFORME').length;
+
   const enregistrer = async () => {
     setBusy(true);
     setErreur(null);
     try {
-      await enregistrerFormulaire(d.id, 'AVIS_CONFORMITE', a);
+      await enregistrerFormulaire(d.id, 'AVIS_CONFORMITE', complet);
+      setA(complet);
       setModifie(false);
-      toast('Avis de conformité enregistré');
+      toast('Rapport de conformité enregistré');
       await rafraichir(`/instruction/dossiers/${d.id}`);
     } catch (e) {
       setErreur(msg(e));
@@ -591,82 +729,146 @@ export function AvisConformiteEditor({ d, actif }: { d: DossierPoste; actif: boo
     <section className={s.card}>
       <div className={s.cardHead}>
         <div>
-          <h3 className={s.cardTitle}>Avis de conformité</h3>
-          <p className={s.cardSub}>Reprenez les constats du copilote, levez ou confirmez chacun, puis concluez.</p>
+          <h3 className={s.cardTitle}>Rapport de risques et conformité</h3>
+          <p className={s.cardSub}>
+            {deIa
+              ? '✦ Premier jet repris du copilote : relisez et ajustez avant d’enregistrer.'
+              : 'Reprenez le premier jet du copilote ou rédigez directement, puis donnez votre avis.'}
+          </p>
         </div>
-        {ouverts ? <span className={`${s.chip} ${s.chipRed}`}>{ouverts} non conforme(s)</span> : null}
+        <div className={s.chips}>
+          {ouverts ? <span className={`${s.chip} ${s.chipRed}`}>{ouverts} non conforme(s)</span> : null}
+          <a className={s.linkBtn} href={`/documents/${d.id}/rapport-conformite`} target="_blank" rel="noopener noreferrer">
+            Imprimer le rapport
+          </a>
+        </div>
       </div>
-      <div className={`${s.stack} imf-gap-10`}>
-        {a.constats.map((c, i) => (
-          <div key={c.id} className={s.item} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
-            <div className={s.grid2} style={{ alignItems: 'start' }}>
-              <div>
-                <p className={s.itemText}><strong>{c.exigence}</strong></p>
-                {c.references ? <p className={s.itemFix}>📖 {c.references}</p> : null}
+      <div className={`${s.stack} imf-gap-12`}>
+        <div className={s.field}>
+          <span className={s.label}>Identification du dossier</span>
+          {identification ? <IdentificationConformiteTable id={identification} /> : <p className={s.hint}>Chargement…</p>}
+        </div>
+
+        <div className={s.field}>
+          <span className={s.label}>Constats</span>
+          <div className={`${s.stack} imf-gap-10`}>
+            {constats.map((c) => (
+              <div key={c.id} className={s.item} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
+                <div className={s.grid2} style={{ alignItems: 'start' }}>
+                  <div>
+                    <p className={s.itemText}>
+                      <strong>{c.exigence}</strong>{' '}
+                      {c.origine === 'regle' ? <span className={`${s.chip} ${s.chipBlue}`}>Contrôle automatique</span> : null}
+                    </p>
+                    {c.references ? <p className={s.itemFix}>📖 {c.references}</p> : null}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {c.origine === 'regle' ? (
+                      <span className={`${s.chip} ${c.statut === 'CONFORME' ? s.chipGreen : c.statut === 'NON_CONFORME' ? s.chipRed : s.chipAmber}`}>
+                        {STATUT_CONSTAT_LABELS[c.statut]}
+                      </span>
+                    ) : (
+                      <select
+                        className={s.select}
+                        aria-label={`Statut : ${c.exigence}`}
+                        value={c.statut}
+                        disabled={!actif}
+                        onChange={(e) => {
+                          const statut = e.target.value as (typeof STATUTS_CONSTAT)[number];
+                          set('constats', a.constats.map((y) => (y.id === c.id ? { ...y, statut } : y)));
+                        }}
+                      >
+                        {STATUTS_CONSTAT.map((st) => (
+                          <option key={st} value={st}>{STATUT_CONSTAT_LABELS[st]}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+                {c.origine === 'regle' ? (
+                  <p className={s.itemText}>{c.commentaire}</p>
+                ) : (
+                  <input
+                    className={s.input}
+                    placeholder="Commentaire / justification"
+                    aria-label={`Commentaire : ${c.exigence}`}
+                    value={c.commentaire}
+                    disabled={!actif}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      set('constats', a.constats.map((y) => (y.id === c.id ? { ...y, commentaire: v } : y)));
+                    }}
+                  />
+                )}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <select
-                  className={s.select}
-                  aria-label={`Statut : ${c.exigence}`}
-                  value={c.statut}
-                  disabled={!actif}
-                  onChange={(e) => {
-                    const statut = e.target.value as (typeof STATUTS_CONSTAT)[number];
-                    setA((x) => ({ ...x, constats: x.constats.map((y, j) => (j === i ? { ...y, statut } : y)) }));
-                    setModifie(true);
-                  }}
-                >
-                  {STATUTS_CONSTAT.map((st) => (
-                    <option key={st} value={st}>{STATUT_CONSTAT_LABELS[st]}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            ))}
+            {!constats.some((c) => c.origine !== 'regle') ? (
+              <p className={s.hint}>Aucun constat des manuels repris. Utilisez « Reprendre dans le rapport » dans le copilote.</p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className={s.field}>
+          <label className={s.label} htmlFor="ac-com">Commentaires</label>
+          <textarea
+            id="ac-com"
+            className={`${s.textarea} ${deIa ? s.fieldIa : ''}`}
+            rows={5}
+            value={a.commentaires}
+            disabled={!actif}
+            onChange={(e) => set('commentaires', e.target.value)}
+          />
+        </div>
+        <ListeEditable id="ac-fai" label="A. Avis — faiblesses relevées" valeurs={a.faiblesses} actif={actif} deIa={deIa} onChange={(v) => set('faiblesses', v)} ajout="Ajouter une faiblesse" />
+        <ListeEditable id="ac-rec" label="B. Recommandations" valeurs={a.recommandations} actif={actif} deIa={deIa} onChange={(v) => set('recommandations', v)} ajout="Ajouter une recommandation" />
+
+        <fieldset className={s.field} style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className={s.label}>Avis de risque et conformité</legend>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            {(Object.keys(AVIS_CONFORMITE_LABELS) as Array<keyof typeof AVIS_CONFORMITE_LABELS>).map((k) => (
+              <label key={k} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="radio" name="ac-avis" value={k} checked={a.avis === k} disabled={!actif} onChange={() => set('avis', k)} />
+                {AVIS_CONFORMITE_LABELS[k]}
+              </label>
+            ))}
+            {suggestion ? <span className={s.hint}>✦ Le copilote suggère : {suggestion}</span> : null}
+          </div>
+        </fieldset>
+        {a.avis === 'FAVORABLE_SOUS_RESERVE' ? (
+          <div className={s.field}>
+            <label className={s.label} htmlFor="ac-res">Réserve</label>
             <input
+              id="ac-res"
               className={s.input}
-              placeholder="Commentaire / justification"
-              value={c.commentaire}
+              placeholder="ex. de conformité du taux"
+              value={a.reserve}
               disabled={!actif}
-              onChange={(e) => {
-                const v = e.target.value;
-                setA((x) => ({ ...x, constats: x.constats.map((y, j) => (j === i ? { ...y, commentaire: v } : y)) }));
-                setModifie(true);
-              }}
+              onChange={(e) => set('reserve', e.target.value)}
             />
           </div>
-        ))}
-        {!a.constats.length ? <p className={s.hint}>Aucun constat repris. Utilisez « Reprendre les constats » dans le copilote.</p> : null}
-        <div className={s.grid2}>
+        ) : null}
+
+        <div className={s.grid3}>
           <div className={s.field}>
-            <label className={s.label} htmlFor="ac-dec">Conclusion</label>
-            <select
-              id="ac-dec"
-              className={s.select}
-              value={a.decision}
-              disabled={!actif}
-              onChange={(e) => {
-                setA((x) => ({ ...x, decision: e.target.value as AvisConformiteData['decision'] }));
-                setModifie(true);
-              }}
-            >
-              <option value="">—</option>
-              <option value="CONFORME">Conforme</option>
-              <option value="NON_CONFORME">Non conforme</option>
-            </select>
+            <label className={s.label} htmlFor="ac-lieu">Fait à</label>
+            <input id="ac-lieu" className={s.input} value={a.lieu} disabled={!actif} onChange={(e) => set('lieu', e.target.value)} />
           </div>
           <div className={s.field}>
-            <label className={s.label} htmlFor="ac-com">Commentaire</label>
-            <input id="ac-com" className={s.input} value={a.commentaire} disabled={!actif} onChange={(e) => { setA((x) => ({ ...x, commentaire: e.target.value })); setModifie(true); }} />
+            <label className={s.label} htmlFor="ac-date">Le</label>
+            <input id="ac-date" type="date" className={s.input} value={complet.dateAvis} disabled={!actif} onChange={(e) => set('dateAvis', e.target.value)} />
+          </div>
+          <div className={s.field}>
+            <label className={s.label} htmlFor="ac-sig">Nom du signataire</label>
+            <input id="ac-sig" className={s.input} value={complet.signataire} disabled={!actif} onChange={(e) => set('signataire', e.target.value)} />
           </div>
         </div>
-        {a.decision === 'CONFORME' && ouverts ? (
-          <p className={s.errorText}>Des constats sont encore « non conformes » : levez-les ou renvoyez le dossier à l’analyste.</p>
-        ) : null}
+
+        {actif && blocage ? <p className={s.errorText}>{blocage}</p> : null}
         {erreur ? <p className={s.errorText}>{erreur}</p> : null}
         {actif ? (
           <div>
-            <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !modifie} onClick={() => void enregistrer()}>
-              {busy ? 'Enregistrement…' : modifie ? 'Enregistrer l’avis' : 'Avis enregistré'}
+            <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !modifie || !ctx} onClick={() => void enregistrer()}>
+              {busy ? 'Enregistrement…' : modifie ? 'Enregistrer le rapport' : 'Rapport enregistré'}
             </button>
           </div>
         ) : null}
