@@ -81,3 +81,38 @@ export function genererReleveMock(input: {
     mouvements: mouvements.sort((a, b) => a.date.localeCompare(b.date) || a.devise.localeCompare(b.devise)),
   };
 }
+
+/** Mouvement saisi tel quel dans mock-clients.json (le solde est recalculé). */
+export type MouvementMock = Omit<MouvementReleve, 'solde'>;
+
+/**
+ * Relevé d'un compte de démonstration dont les mouvements sont fixés dans mock-clients.json
+ * (ex. déblocage d'un crédit réel) : soldes cumulés depuis l'ouverture, mouvements de la période.
+ */
+export function releveDepuisMouvements(input: {
+  numeroCompte: string;
+  codeClient: string;
+  intitule: string;
+  mouvements: MouvementMock[];
+  du: string;
+  au: string;
+}): BankingReleve {
+  const tri = [...input.mouvements].sort((a, b) => a.date.localeCompare(b.date));
+  const cumul: Record<'USD' | 'CDF', number | null> = { USD: null, CDF: null };
+  const mouvements: MouvementReleve[] = [];
+  for (const m of tri) {
+    if (m.date > input.au) break;
+    const solde = arrondi((cumul[m.devise] ?? 0) + m.credit - m.debit);
+    cumul[m.devise] = solde;
+    if (m.date >= input.du) mouvements.push({ ...m, solde });
+  }
+  return {
+    numeroCompte: input.numeroCompte,
+    codeClient: input.codeClient,
+    intitule: input.intitule,
+    extraitLe: new Date().toISOString(),
+    periode: { du: input.du, au: input.au },
+    soldes: cumul,
+    mouvements,
+  };
+}
