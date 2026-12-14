@@ -388,5 +388,265 @@
         "statut": "SOLDE"
       }
     ]
+  },
+  {
+    "numeroCompte": "1002003011",
+    "codeClient": "BBA3011KA",
+    "ouvertLe": "2018-02-15",
+    "cas": "credit_en_cours_degressif",
+    "kyc": {
+      "prenom": "Annie",
+      "nom": "Kabongo",
+      "postNom": "Bikebela",
+      "dateNaissance": "1965-12-12",
+      "typePiece": "Carte Electeur",
+      "numeroPiece": "CD-KIN-651212-011",
+      "sexe": "Feminin",
+      "telephone": "+243810000011",
+      "email": "",
+      "etatCivil": "Marie",
+      "adresseDomicile": "22 av. Kabinda, Lingwala",
+      "communeCode": "LINGWALA"
+    },
+    "historique": [
+      {
+        "reference": "BBA01DMD2026051U00195",
+        "produitCode": "AGR",
+        "montant": 22000,
+        "devise": "USD",
+        "dateDebut": "2026-11-10",
+        "dateFin": null,
+        "statut": "EN_COURS",
+        "typeTableau": "Degressif",
+        "encours": 30023.45,
+        "echeancier": [
+          {
+            "numero": 1,
+            "date": "2026-12-10",
+            "interets": 770.0,
+            "interetsTva": 0,
+            "capital": 897.97,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 21102.03,
+            "soldeRestantDu": 28355.48
+          },
+          {
+            "numero": 2,
+            "date": "2027-01-11",
+            "interets": 738.57,
+            "interetsTva": 0,
+            "capital": 929.4,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 20172.63,
+            "soldeRestantDu": 26687.51
+          },
+          {
+            "numero": 3,
+            "date": "2027-02-10",
+            "interets": 706.04,
+            "interetsTva": 0,
+            "capital": 961.93,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 19210.7,
+            "soldeRestantDu": 25019.54
+          },
+          {
+            "numero": 4,
+            "date": "2027-03-10",
+            "interets": 672.37,
+            "interetsTva": 0,
+            "capital": 995.6,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 18215.1,
+            "soldeRestantDu": 23351.57
+          },
+          {
+            "numero": 5,
+            "date": "2027-04-10",
+            "interets": 637.53,
+            "interetsTva": 0,
+            "capital": 1030.44,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 17184.66,
+            "soldeRestantDu": 21683.6
+          },
+          {
+            "numero": 6,
+            "date": "2027-05-10",
+            "interets": 601.46,
+            "interetsTva": 0,
+            "capital": 1066.51,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 16118.15,
+            "soldeRestantDu": 20015.63
+          },
+          {
+            "numero": 7,
+            "date": "2027-06-10",
+            "interets": 564.14,
+            "interetsTva": 0,
+            "capital": 1103.83,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 15014.32,
+            "soldeRestantDu": 18347.66
+          },
+          {
+            "numero": 8,
+            "date": "2027-07-10",
+            "interets": 525.5,
+            "interetsTva": 0,
+            "capital": 1142.47,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 13871.85,
+            "soldeRestantDu": 16679.69
+          },
+          {
+            "numero": 9,
+            "date": "2027-08-10",
+            "interets": 485.51,
+            "interetsTva": 0,
+            "capital": 1182.46,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 12689.39,
+            "soldeRestantDu": 15011.72
+          },
+          {
+            "numero": 10,
+            "date": "2027-09-10",
+            "interets": 444.13,
+            "interetsTva": 0,
+            "capital": 1223.84,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 11465.55,
+            "soldeRestantDu": 13343.75
+          },
+          {
+            "numero": 11,
+            "date": "2027-10-11",
+            "interets": 401.29,
+            "interetsTva": 0,
+            "capital": 1266.68,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 10198.87,
+            "soldeRestantDu": 11675.78
+          },
+          {
+            "numero": 12,
+            "date": "2027-11-10",
+            "interets": 356.96,
+            "interetsTva": 0,
+            "capital": 1311.01,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 8887.86,
+            "soldeRestantDu": 10007.81
+          },
+          {
+            "numero": 13,
+            "date": "2027-12-10",
+            "interets": 311.08,
+            "interetsTva": 0,
+            "capital": 1356.89,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 7530.97,
+            "soldeRestantDu": 8339.84
+          },
+          {
+            "numero": 14,
+            "date": "2028-01-10",
+            "interets": 263.58,
+            "interetsTva": 0,
+            "capital": 1404.39,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 6126.58,
+            "soldeRestantDu": 6671.87
+          },
+          {
+            "numero": 15,
+            "date": "2028-02-10",
+            "interets": 214.43,
+            "interetsTva": 0,
+            "capital": 1453.54,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 4673.04,
+            "soldeRestantDu": 5003.9
+          },
+          {
+            "numero": 16,
+            "date": "2028-03-10",
+            "interets": 163.56,
+            "interetsTva": 0,
+            "capital": 1504.41,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 3168.63,
+            "soldeRestantDu": 3335.93
+          },
+          {
+            "numero": 17,
+            "date": "2028-04-10",
+            "interets": 110.9,
+            "interetsTva": 0,
+            "capital": 1557.07,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.97,
+            "capitalRestantDu": 1611.56,
+            "soldeRestantDu": 1667.96
+          },
+          {
+            "numero": 18,
+            "date": "2028-05-10",
+            "interets": 56.4,
+            "interetsTva": 0,
+            "capital": 1611.56,
+            "epargne": 0,
+            "commissions": 0,
+            "totalEcheance": 1667.96,
+            "capitalRestantDu": 0.0,
+            "soldeRestantDu": 0.0
+          }
+        ]
+      }
+    ],
+    "mouvements": [
+      {
+        "date": "2026-11-10",
+        "libelle": "Déblocage crédit BBA01DMD2026051U00195",
+        "devise": "USD",
+        "debit": 0,
+        "credit": 22000
+      }
+    ]
   }
 ]

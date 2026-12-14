@@ -10,7 +10,7 @@ import type {
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { CoreBankingPort } from '../core-banking.port';
-import { genererReleveMock } from './releve-mock';
+import { genererReleveMock, releveDepuisMouvements, type MouvementMock } from './releve-mock';
 import { computeMockScore } from './score-formulas';
 
 type MockClient = {
@@ -20,6 +20,8 @@ type MockClient = {
   cas?: string;
   kyc: BankingKyc;
   historique: BankingCreditHistorique[];
+  /** Mouvements fixés (compte de démonstration) ; à défaut, relevé généré. */
+  mouvements?: MouvementMock[];
 };
 
 @Injectable()
@@ -86,14 +88,15 @@ export class MockCoreBankingService implements CoreBankingPort {
     const client = this.byAccount.get(input.numeroCompte.trim().toUpperCase());
     if (!client) return null;
     const k = client.kyc;
-    return genererReleveMock({
+    const entete = {
       numeroCompte: client.numeroCompte,
       codeClient: client.codeClient ?? `BBA${client.numeroCompte.slice(-6)}`,
       intitule: [k.nom, k.postNom].filter(Boolean).join(' ').toUpperCase() + (k.prenom ? ` ${k.prenom}` : ''),
-      cas: client.cas,
       du: input.du,
       au: input.au,
-    });
+    };
+    if (client.mouvements) return releveDepuisMouvements({ ...entete, mouvements: client.mouvements });
+    return genererReleveMock({ ...entete, cas: client.cas });
   }
 
   async notifyDecision(

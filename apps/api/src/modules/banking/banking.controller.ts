@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Post, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -66,5 +66,20 @@ export class BankingController {
     @Query('produitCode') produitCode?: string,
   ) {
     return this.banking.lookup(numeroCompte || '', produitCode || '');
+  }
+
+  @Get('releve')
+  @Roles(Role.ADMIN, Role.RESPONSABLE_CREDIT)
+  @ApiOperation({
+    summary: 'Relevé de compte core banking',
+    description: 'Soldes par devise et mouvements des `mois` derniers mois (3 par défaut, 24 au plus).',
+  })
+  @ApiQuery({ name: 'numeroCompte', required: true, example: '1002003011' })
+  @ApiQuery({ name: 'mois', required: false, example: 3 })
+  async releve(@Query('numeroCompte') numeroCompte?: string, @Query('mois') mois?: string) {
+    const n = Math.min(24, Math.max(1, Math.trunc(Number(mois)) || 3));
+    const releve = await this.banking.releve(numeroCompte || '', n);
+    if (!releve) throw new NotFoundException('Compte inconnu au core banking');
+    return releve;
   }
 }

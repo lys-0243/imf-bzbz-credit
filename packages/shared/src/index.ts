@@ -920,6 +920,22 @@ export type BankingKyc = {
   communeCode?: string;
 };
 
+/** Ligne du tableau d'amortissement d'un crédit au core banking (montants dans la devise du crédit). */
+export type EcheanceCredit = {
+  numero: number;
+  /** Date d'échéance (ISO AAAA-MM-JJ). */
+  date: string;
+  interets: number;
+  interetsTva: number;
+  capital: number;
+  epargne: number;
+  commissions: number;
+  totalEcheance: number;
+  capitalRestantDu: number;
+  /** Capital et intérêts restant dus après l'échéance. */
+  soldeRestantDu: number;
+};
+
 export type BankingCreditHistorique = {
   reference: string;
   produitCode: string;
@@ -928,6 +944,11 @@ export type BankingCreditHistorique = {
   dateDebut: string;
   dateFin?: string | null;
   statut: BankingCreditStatut;
+  /** Type de tableau d'amortissement (ex. Degressif), quand le core banking le fournit. */
+  typeTableau?: string;
+  /** Encours restant dû (capital + intérêts), quand le core banking le fournit. */
+  encours?: number | null;
+  echeancier?: EcheanceCredit[];
 };
 
 /** Dernier crédit du client au core banking, tel que figé dans le dossier. */
