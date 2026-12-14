@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import {
   avisConformiteDiverge,
   blocageTransmissionConformite,
+  conformiteIaSchema,
   controlesConformite,
   DEFAULT_PARAMETRES_IMF,
+  fusionnerPremierJet,
   identificationConformite,
   normalizeAvisConformite,
   normalizeFormulaires,
+  premierJetParRegles,
   type DossierContexte,
 } from '../dist/index.js';
 import { close, excelExemple } from './fixtures.ts';
@@ -172,5 +175,42 @@ describe('Rapport de conformité — transmission au RC', () => {
     assert.equal(avisConformiteDiverge('CONFORME', 'DEFAVORABLE'), true);
     assert.equal(avisConformiteDiverge('NON_CONFORME', 'FAVORABLE_SOUS_RESERVE'), false);
     assert.equal(avisConformiteDiverge(null, 'FAVORABLE'), null);
+  });
+});
+
+describe('Rapport de conformité — premier jet', () => {
+  test('par règles : une faiblesse et une recommandation par non-conformité, avis sous réserve suggéré', () => {
+    const jet = premierJetParRegles(controlesConformite(contexteConformite()));
+    assert.equal(jet.faiblesses.length, 1);
+    assert.match(jet.faiblesses[0], /Taux d’intérêt conforme à la grille/);
+    assert.deepEqual(jet.recommandations, ['Régulariser : Taux d’intérêt conforme à la grille']);
+    assert.equal(jet.avisSuggere, 'FAVORABLE_SOUS_RESERVE');
+  });
+
+  test('par règles : sans non-conformité, avis favorable suggéré', () => {
+    const jet = premierJetParRegles(controlesConformite(contexteConformite({ taux: '4' })));
+    assert.deepEqual(jet.faiblesses, []);
+    assert.equal(jet.avisSuggere, 'FAVORABLE');
+  });
+
+  test('la reprise ne remplace jamais ce que la conformité a écrit, ni son avis', () => {
+    const a = normalizeAvisConformite({ avis: 'DEFAVORABLE', commentaires: 'écrit', faiblesses: [] });
+    const f = fusionnerPremierJet(a, {
+      commentaires: 'proposé',
+      faiblesses: ['f1'],
+      recommandations: ['r1'],
+      avisSuggere: 'FAVORABLE',
+    });
+    assert.equal(f.commentaires, 'écrit');
+    assert.deepEqual(f.faiblesses, ['f1']);
+    assert.deepEqual(f.recommandations, ['r1']);
+    assert.equal(f.avis, 'DEFAVORABLE');
+  });
+
+  test('un avis IA à l’ancien format reste lisible', () => {
+    const ia = conformiteIaSchema.parse({ verdict: 'CONFORME', constats: [], resume: 'ok' });
+    assert.deepEqual(ia.faiblesses, []);
+    assert.deepEqual(ia.recommandations, []);
+    assert.equal(ia.commentaires, '');
   });
 });

@@ -181,3 +181,31 @@ export const RECOMMANDATION_AVIS_CONFORMITE: Record<Exclude<AvisConformite, ''>,
   FAVORABLE_SOUS_RESERVE: 'ACCORD_CONDITIONNEL',
   DEFAVORABLE: 'REFUS',
 };
+
+export type PremierJetConformite = {
+  commentaires: string;
+  faiblesses: string[];
+  recommandations: string[];
+  avisSuggere: Exclude<AvisConformite, ''>;
+};
+
+/** Premier jet sans IA : les non-conformités deviennent faiblesses et recommandations. */
+export function premierJetParRegles(constats: ConstatConformite[]): PremierJetConformite {
+  const ouverts = constats.filter((c) => c.statut === 'NON_CONFORME');
+  return {
+    commentaires: '',
+    faiblesses: ouverts.map((c) => [c.exigence, c.commentaire].filter(Boolean).join(' : ')),
+    recommandations: ouverts.map((c) => `Régulariser : ${c.exigence}`),
+    avisSuggere: ouverts.length ? 'FAVORABLE_SOUS_RESERVE' : 'FAVORABLE',
+  };
+}
+
+/** Remplit seulement les rubriques vides ; l'avis reste celui de la conformité. */
+export function fusionnerPremierJet(a: AvisConformiteData, jet: PremierJetConformite): AvisConformiteData {
+  return {
+    ...a,
+    commentaires: a.commentaires.trim() ? a.commentaires : jet.commentaires,
+    faiblesses: a.faiblesses.length ? a.faiblesses : jet.faiblesses,
+    recommandations: a.recommandations.length ? a.recommandations : jet.recommandations,
+  };
+}

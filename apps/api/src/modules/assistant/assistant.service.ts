@@ -12,6 +12,13 @@ import { DossierEtat, Prisma, Role, StatutAvisIa, type AvisIa } from '@prisma/cl
 import {
   analyseIaSchema,
   AVIS_CONFORMITE_LABELS,
+  controlesConformite,
+  identificationConformite,
+  normalizeCf2Analyse,
+  normalizeFormulaires,
+  premierJetParRegles,
+  type DossierContexte,
+  type PremierJetConformite,
   appliquerAjustementsIa,
   classerAgents,
   conformiteIaSchema,
@@ -805,14 +812,37 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         where: { id: dossierId },
         include: {
           produit: true,
-          formulaires: { where: { code: 'RAPPORT_ANALYSE' } },
+          client: true,
+          agent: { select: { displayName: true } },
+          analyste: { select: { displayName: true } },
+          visite: { select: { analyseCf2Json: true } },
+          formulaires: true,
           decisions: { orderBy: { createdAt: 'asc' } },
         },
       }),
       this.identifiants(dossierId),
     ]);
     if (!d) throw new NotFoundException('Dossier introuvable');
-    const rapport = normalizeFormulaire('RAPPORT_ANALYSE', d.formulaires[0]?.data);
+    const formulaires = normalizeFormulaires(Object.fromEntries(d.formulaires.map((f) => [f.code, f.data])));
+    const rapport = formulaires.RAPPORT_ANALYSE;
+    const dossierCtx: DossierContexte = {
+      id: d.id,
+      reference: d.reference,
+      etat: d.etat,
+      createdAt: d.createdAt.toISOString(),
+      produit: { code: d.produit.code, label: d.produit.label, famille: d.produit.famille },
+      payload: (d.payload ?? {}) as Record<string, any>,
+      client: { fullName: d.client.fullName },
+      agent: d.agent,
+      analyste: d.analyste,
+      analyse: d.visite?.analyseCf2Json ? normalizeCf2Analyse(d.visite.analyseCf2Json) : null,
+      formulaires,
+      parametres: await this.parametres.get(),
+      // Inconnu ici : le cycle se déduit alors de l'historique saisi.
+      nouveauClient: null,
+    };
+    const identification = identificationConformite(dossierCtx);
+    const controles = controlesConformite(dossierCtx);
 
     const extraits: Array<ExtraitManuel & { code: string }> = [];
     const vus = new Set<string>();
@@ -846,6 +876,20 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         montant: x.montantRetenu,
         dureeMois: x.dureeRetenueMois,
       })),
+      // Bloc d'identification sans données nominatives (client, agent, analyste, compte).
+      identification: {
+        secteur: identification.secteur,
+        devise: identification.devise,
+        montantSollicite: identification.montantSollicite,
+        montantPropose: identification.montantPropose,
+        cautionCash: identification.cautionCash,
+        garantieProposee: identification.garantieProposee,
+        cycle: identification.cycle,
+        dureeMois: identification.dureeMois,
+        frequence: identification.frequence,
+        tauxMensuel: identification.tauxMensuel,
+      },
+      controlesChiffres: controles.map((c) => ({ exigence: c.exigence, statut: c.statut, commentaire: c.commentaire })),
       extraits: extraits.map((x) => ({
         id: x.code,
         reference: referenceSection(x),
@@ -853,17 +897,37 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
         texte: x.contenu.slice(0, 4000),
       })),
     };
-    return { entree, extraits, manuelsActifs };
+    return { entree, extraits, manuelsActifs, controles };
   }
 
   private async conformite(dossierId: string): Promise<Resultat> {
-    const { entree, extraits, manuelsActifs } = await this.entreeConformite(dossierId);
+    const { entree, extraits, manuelsActifs, controles } = await this.entreeConformite(dossierId);
     const sources = {
       manuels: manuelsActifs.map((m) => ({ id: m.id, titre: m.titre, version: m.version })),
       sections: extraits.map((x) => ({ code: x.code, sectionId: x.sectionId, reference: referenceSection(x) })),
     };
-    const base = (verdict: AvisConformiteIa['verdict'], constats: ConstatIa[], resume: string, retirees = 0): AvisConformiteIa => ({
+    const base = (
+      verdict: AvisConformiteIa['verdict'],
+      constats: ConstatIa[],
+      resume: string,
+      retirees = 0,
+      jet?: PremierJetConformite,
+    ): AvisConformiteIa => ({
       verdict,
+      // Repli par règles : non-conformités des contrôles chiffrés et des constats.
+      ...(jet ??
+        premierJetParRegles([
+          ...controles,
+          ...constats.map((c, i) => ({
+            id: `C${i + 1}`,
+            exigence: c.exigence,
+            statut: c.statut,
+            commentaire: c.commentaire,
+            references: '',
+            sectionIds: [],
+            origine: 'manuel' as const,
+          })),
+        ])),
       constats: constats.map((c) => ({
         ...c,
         sectionIds: c.sectionIds.map((code) => extraits.find((x) => x.code === code)?.sectionId ?? code),
@@ -890,7 +954,12 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       const verdict = constats.length ? verdictDesConstats(constats) : ia.data.verdict;
       return {
         entree,
-        contenu: base(verdict, constats, ia.data.resume, retirees),
+        contenu: base(verdict, constats, ia.data.resume, retirees, {
+          commentaires: ia.data.commentaires,
+          faiblesses: ia.data.faiblesses,
+          recommandations: ia.data.recommandations,
+          avisSuggere: ia.data.avisSuggere,
+        }),
         source: 'IA',
         modele: ia.modele,
         erreurIa: null,
