@@ -98,8 +98,8 @@ export const REGLES_TRANSITION: readonly RegleTransition[] = [
   R('RETOUR_ANALYSTE', 'CONFORMITE', ['ANALYSTE'], 'avance', 'Valider et transmettre à la conformité', { titulaire: 'analyste' }),
   R('RETOUR_ANALYSTE', 'RETOUR_AGENT', ['ANALYSTE'], 'retour', 'Renvoyer à l’agent', { titulaire: 'analyste' }),
   // Conformité
-  R('CONFORMITE', 'EN_ATTENTE_VALIDATION_RC', ['CONFORMITE'], 'avance', 'Conforme — transmettre au RC', { titulaire: 'conformite' }),
-  R('CONFORMITE', 'RETOUR_ANALYSTE', ['CONFORMITE'], 'retour', 'Non conforme — renvoyer à l’analyste', { titulaire: 'conformite' }),
+  R('CONFORMITE', 'EN_ATTENTE_VALIDATION_RC', ['CONFORMITE'], 'avance', 'Transmettre l’avis au RC', { titulaire: 'conformite' }),
+  R('CONFORMITE', 'RETOUR_ANALYSTE', ['CONFORMITE'], 'retour', 'Renvoyer à l’analyste pour correction', { titulaire: 'conformite' }),
   // Validation finale du RC (peut renvoyer à n'importe quelle étape)
   R('EN_ATTENTE_VALIDATION_RC', 'DIRECTION', ['RESPONSABLE_CREDIT'], 'avance', 'Valider et transmettre à la direction'),
   R('EN_ATTENTE_VALIDATION_RC', 'CONFORMITE', ['RESPONSABLE_CREDIT'], 'retour', 'Renvoyer à la conformité'),

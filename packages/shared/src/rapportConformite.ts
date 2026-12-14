@@ -6,7 +6,7 @@ import { resolveTauxPeriodique, tauxParTranche } from './cf2Analyse';
 import { computeCf5Totaux } from './cf5Garanties';
 import { demandeInitiale, identiteDemandeur, type DossierContexte } from './dossierSynthese';
 import { num } from './formUtils';
-import type { ConstatConformite } from './rapportAnalyse';
+import type { AvisConformite, AvisConformiteData, ConstatConformite } from './rapportAnalyse';
 
 export type IdentificationConformite = {
   client: string;
@@ -150,3 +150,34 @@ export function controlesConformite(ctx: DossierContexte): ConstatConformite[] {
   }
   return out;
 }
+
+/** null si l'avis peut être transmis au RC, sinon le message d'erreur. */
+export function blocageTransmissionConformite(a: AvisConformiteData): string | null {
+  if (!a.avis) return 'Choisissez l’avis de risque et conformité avant de transmettre au RC';
+  if (a.avis === 'FAVORABLE_SOUS_RESERVE' && !a.reserve.trim()) {
+    return 'Précisez la réserve de l’avis « Favorable sous réserve »';
+  }
+  if (a.avis === 'FAVORABLE') {
+    const n = a.constats.filter((c) => c.statut === 'NON_CONFORME').length;
+    if (n) return `${n} constat(s) non conforme(s) : choisissez « Favorable sous réserve » ou « Défavorable »`;
+  }
+  return null;
+}
+
+/** Écart entre l'avis humain et le verdict IA ; null sans avis IA. */
+export function avisConformiteDiverge(
+  verdictIa: 'CONFORME' | 'NON_CONFORME' | 'A_VERIFIER' | null,
+  avis: AvisConformite,
+): boolean | null {
+  if (verdictIa == null) return null;
+  if (avis === 'FAVORABLE') return verdictIa !== 'CONFORME';
+  if (avis === 'DEFAVORABLE') return verdictIa === 'CONFORME';
+  return false;
+}
+
+/** Recommandation tracée dans `DecisionHumaine`. */
+export const RECOMMANDATION_AVIS_CONFORMITE: Record<Exclude<AvisConformite, ''>, 'ACCORD' | 'ACCORD_CONDITIONNEL' | 'REFUS'> = {
+  FAVORABLE: 'ACCORD',
+  FAVORABLE_SOUS_RESERVE: 'ACCORD_CONDITIONNEL',
+  DEFAVORABLE: 'REFUS',
+};

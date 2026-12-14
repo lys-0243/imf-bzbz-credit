@@ -1,6 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  avisConformiteDiverge,
+  blocageTransmissionConformite,
   controlesConformite,
   DEFAULT_PARAMETRES_IMF,
   identificationConformite,
@@ -136,5 +138,39 @@ describe('Rapport de conformité — contrôles chiffrés', () => {
     const cs = controlesConformite(contexteConformite({ analyse: null }));
     assert.equal(constat(cs, 'regle-taux').statut, 'A_VERIFIER');
     assert.equal(constat(cs, 'regle-caution').statut, 'A_VERIFIER');
+  });
+});
+
+describe('Rapport de conformité — transmission au RC', () => {
+  const avis = (over: Record<string, unknown>) => normalizeAvisConformite(over);
+  const nonConforme = { id: 'x', exigence: 'Taux', statut: 'NON_CONFORME' };
+
+  test('avis vide : transmission refusée', () => {
+    assert.match(blocageTransmissionConformite(avis({})) ?? '', /Choisissez l’avis/);
+  });
+
+  test('sous réserve sans réserve : transmission refusée', () => {
+    assert.match(blocageTransmissionConformite(avis({ avis: 'FAVORABLE_SOUS_RESERVE' })) ?? '', /Précisez la réserve/);
+  });
+
+  test('favorable avec un constat non conforme : orienter vers sous réserve ou défavorable', () => {
+    const m = blocageTransmissionConformite(avis({ avis: 'FAVORABLE', constats: [nonConforme] })) ?? '';
+    assert.match(m, /1 constat\(s\) non conforme\(s\)/);
+    assert.match(m, /Favorable sous réserve/);
+  });
+
+  test('défavorable ou sous réserve renseignée : transmission autorisée', () => {
+    assert.equal(blocageTransmissionConformite(avis({ avis: 'DEFAVORABLE', constats: [nonConforme] })), null);
+    assert.equal(
+      blocageTransmissionConformite(avis({ avis: 'FAVORABLE_SOUS_RESERVE', reserve: 'du taux', constats: [nonConforme] })),
+      null,
+    );
+  });
+
+  test('écart avec l’IA', () => {
+    assert.equal(avisConformiteDiverge('NON_CONFORME', 'FAVORABLE'), true);
+    assert.equal(avisConformiteDiverge('CONFORME', 'DEFAVORABLE'), true);
+    assert.equal(avisConformiteDiverge('NON_CONFORME', 'FAVORABLE_SOUS_RESERVE'), false);
+    assert.equal(avisConformiteDiverge(null, 'FAVORABLE'), null);
   });
 });

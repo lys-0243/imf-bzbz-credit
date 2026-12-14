@@ -23,6 +23,11 @@ const titulaires = (over: Record<string, string | null> = {}) => ({
 });
 
 describe('Machine d’états', () => {
+  test('la conformité transmet son avis au RC ou renvoie à l’analyste pour correction', () => {
+    const labels = actionsDisponibles('CONFORMITE', 'CONFORMITE').map((r) => r.label).sort();
+    assert.deepEqual(labels, ['Renvoyer à l’analyste pour correction', 'Transmettre l’avis au RC']);
+  });
+
   test('l’agent soumet à l’analyste, plus au RC', () => {
     assert.equal(verifierTransition({ from: 'SCORING', to: 'ANALYSTE', role: 'AGENT' }).ok, true);
     assert.equal(verifierTransition({ from: 'SCORING', to: 'EN_ATTENTE_VALIDATION_RC', role: 'AGENT' }).ok, false);
