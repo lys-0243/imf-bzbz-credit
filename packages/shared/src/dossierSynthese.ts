@@ -30,6 +30,9 @@ export type DossierContexte = {
   payload: Record<string, any>;
   client: { fullName: string; phone?: string | null; activityAddress?: string | null };
   agent: { displayName: string } | null;
+  /** Titulaires d'analyse et de conformité (rapport de conformité), si connus. */
+  analyste?: { displayName: string } | null;
+  conformite?: { displayName: string } | null;
   analyse: Cf2Analyse | null;
   formulaires: FormulairesData;
   parametres: ParametresImf;

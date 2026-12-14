@@ -1071,6 +1071,7 @@ export * from './resumeExecutif';
 export * from './workflow';
 export * from './scoreCredit';
 export * from './rapportAnalyse';
+export * from './rapportConformite';
 export * from './assistant';
 export * from './manuels';
 export * from './apiLocale';
