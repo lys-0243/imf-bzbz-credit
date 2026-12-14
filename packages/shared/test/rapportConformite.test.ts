@@ -1,11 +1,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  avecControlesRecalcules,
   avisConformiteDiverge,
   blocageTransmissionConformite,
   conformiteIaSchema,
   controlesConformite,
   DEFAULT_PARAMETRES_IMF,
+  fusionnerConstatsRepris,
   fusionnerPremierJet,
   identificationConformite,
   normalizeAvisConformite,
@@ -212,5 +214,38 @@ describe('Rapport de conformité — premier jet', () => {
     assert.deepEqual(ia.faiblesses, []);
     assert.deepEqual(ia.recommandations, []);
     assert.equal(ia.commentaires, '');
+  });
+});
+
+describe('Rapport de conformité — corrections de revue', () => {
+  const regleTaux = (statut: string) => ({ id: 'regle-taux', exigence: 'Taux', statut, origine: 'regle' });
+
+  test('ancien avis jamais réenregistré : les contrôles recalculés bloquent « Favorable »', () => {
+    const ancien = normalizeAvisConformite({ decision: 'CONFORME', constats: [] });
+    const a = avecControlesRecalcules(ancien, controlesConformite(contexteConformite()));
+    assert.match(blocageTransmissionConformite(a) ?? '', /1 constat\(s\) non conforme\(s\)/);
+  });
+
+  test('contrôle corrigé depuis l’enregistrement : plus de blocage fantôme', () => {
+    const stocke = normalizeAvisConformite({ avis: 'FAVORABLE', constats: [regleTaux('NON_CONFORME')] });
+    const a = avecControlesRecalcules(stocke, controlesConformite(contexteConformite({ taux: '4' })));
+    assert.equal(blocageTransmissionConformite(a), null);
+  });
+
+  test('reprise des constats : statut et justification saisis par la conformité conservés', () => {
+    const existants = normalizeAvisConformite({
+      constats: [{ id: 'C1', exigence: 'KYC', statut: 'CONFORME', commentaire: 'levé', origine: 'manuel' }],
+    }).constats;
+    const repris = normalizeAvisConformite({
+      constats: [
+        { id: 'C1', exigence: 'KYC', statut: 'NON_CONFORME', commentaire: 'IA', origine: 'manuel' },
+        { id: 'C2', exigence: 'LBC/FT', statut: 'A_VERIFIER', origine: 'manuel' },
+      ],
+    }).constats;
+    const f = fusionnerConstatsRepris(existants, repris);
+    assert.equal(f.length, 2);
+    assert.equal(f[0].statut, 'CONFORME');
+    assert.equal(f[0].commentaire, 'levé');
+    assert.equal(f[1].exigence, 'LBC/FT');
   });
 });

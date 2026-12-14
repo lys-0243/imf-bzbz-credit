@@ -9,6 +9,7 @@ import {
   AVIS_CONFORMITE_LABELS,
   blocageTransmissionConformite,
   controlesConformite,
+  fusionnerConstatsRepris,
   fusionnerPremierJet,
   identificationConformite,
   NOM_ASSISTANT_IA,
@@ -681,7 +682,8 @@ export function AvisConformiteEditor({ d, actif }: { d: DossierPoste; actif: boo
     if (!brouillon.conformite) return;
     const { constats: repris, jet } = brouillon.conformite;
     setA((x) => {
-      const avecConstats = { ...x, constats: [...x.constats.filter((c) => c.origine === 'regle'), ...repris], avisIaId: avis?.id ?? x.avisIaId };
+      // Les constats déjà traités par la conformité gardent leur statut et leur justification.
+      const avecConstats = { ...x, constats: fusionnerConstatsRepris(x.constats, repris), avisIaId: avis?.id ?? x.avisIaId };
       return jet ? fusionnerPremierJet(avecConstats, jet) : avecConstats;
     });
     if (jet) {

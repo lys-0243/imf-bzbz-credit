@@ -16,6 +16,8 @@ import {
 import {
   actionsDisponibles,
   avisAPreparer,
+  avecControlesRecalcules,
+  controlesConformite,
   avisConformiteDiverge,
   blocageTransmissionConformite,
   conditionsApprouvees,
@@ -37,6 +39,7 @@ import {
   type RegleTransition,
   type TypeAvisIa,
 } from '@imf/shared';
+import { INCLUDE_CONTEXTE, versDossierContexte } from '../dossiers/dossier-contexte';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CbsOutboxService } from '../banking/cbs-outbox.service';
@@ -332,7 +335,13 @@ export class WorkflowService {
    * défavorable) est transmis ; le RC tranche. Voir blocageTransmissionConformite.
    */
   private async preconditionConformite(d: DossierWf, motif?: string | null): Promise<DecisionAEnregistrer> {
-    const avisHumain = await this.formulaire(d.id, 'AVIS_CONFORMITE');
+    const [stocke, dossier, parametres] = await Promise.all([
+      this.formulaire(d.id, 'AVIS_CONFORMITE'),
+      this.prisma.dossier.findUniqueOrThrow({ where: { id: d.id }, include: INCLUDE_CONTEXTE }),
+      this.parametres.get(),
+    ]);
+    // Contrôles chiffrés recalculés : on juge l'état réel du dossier.
+    const avisHumain = avecControlesRecalcules(stocke, controlesConformite(versDossierContexte(dossier, parametres)));
     const blocage = blocageTransmissionConformite(avisHumain);
     if (blocage) throw new BadRequestException(blocage);
     const avis = await this.dernierAvis(d.id, 'CONFORMITE');
@@ -340,7 +349,8 @@ export class WorkflowService {
     const divergent = avisConformiteDiverge(verdict, avisHumain.avis);
     this.exigerJustification(
       divergent,
-      motif || avisHumain.commentaires,
+      // Le motif seul : les commentaires peuvent venir du premier jet de l'IA.
+      motif,
       'Justification obligatoire : votre avis s’écarte de l’évaluation IA',
     );
     const rapport = await this.formulaire(d.id, 'RAPPORT_ANALYSE');

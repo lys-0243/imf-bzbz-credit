@@ -209,3 +209,28 @@ export function fusionnerPremierJet(a: AvisConformiteData, jet: PremierJetConfor
     recommandations: a.recommandations.length ? a.recommandations : jet.recommandations,
   };
 }
+
+/**
+ * Remplace les contrôles chiffrés stockés par ceux recalculés depuis le dossier :
+ * l'API juge toujours l'état réel, pas celui du dernier enregistrement.
+ */
+export function avecControlesRecalcules(a: AvisConformiteData, controles: ConstatConformite[]): AvisConformiteData {
+  return { ...a, constats: [...controles, ...a.constats.filter((c) => c.origine !== 'regle')] };
+}
+
+const cleConstat = (c: ConstatConformite) => c.exigence.trim().toLowerCase();
+
+/**
+ * Reprise des constats du copilote : un constat déjà présent (même exigence)
+ * garde le statut et la justification saisis par la conformité.
+ */
+export function fusionnerConstatsRepris(
+  existants: ConstatConformite[],
+  repris: ConstatConformite[],
+): ConstatConformite[] {
+  const manuels = existants.filter((c) => c.origine !== 'regle');
+  const deja = new Map(manuels.map((c) => [cleConstat(c), c]));
+  const fusion = repris.map((r) => deja.get(cleConstat(r)) ?? r);
+  const vus = new Set(fusion.map(cleConstat));
+  return [...fusion, ...manuels.filter((c) => !vus.has(cleConstat(c)))];
+}

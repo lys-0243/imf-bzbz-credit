@@ -9,15 +9,14 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { DossierEtat, Prisma, Role, StatutAvisIa, type AvisIa } from '@prisma/client';
+import { INCLUDE_CONTEXTE, versDossierContexte } from '../dossiers/dossier-contexte';
 import {
   analyseIaSchema,
   AVIS_CONFORMITE_LABELS,
+  avecControlesRecalcules,
   controlesConformite,
   identificationConformite,
-  normalizeCf2Analyse,
-  normalizeFormulaires,
   premierJetParRegles,
-  type DossierContexte,
   type PremierJetConformite,
   appliquerAjustementsIa,
   classerAgents,
@@ -810,37 +809,13 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       this.manuels.manuelsActifs(),
       this.prisma.dossier.findUnique({
         where: { id: dossierId },
-        include: {
-          produit: true,
-          client: true,
-          agent: { select: { displayName: true } },
-          analyste: { select: { displayName: true } },
-          visite: { select: { analyseCf2Json: true } },
-          formulaires: true,
-          decisions: { orderBy: { createdAt: 'asc' } },
-        },
+        include: { ...INCLUDE_CONTEXTE, decisions: { orderBy: { createdAt: 'asc' } } },
       }),
       this.identifiants(dossierId),
     ]);
     if (!d) throw new NotFoundException('Dossier introuvable');
-    const formulaires = normalizeFormulaires(Object.fromEntries(d.formulaires.map((f) => [f.code, f.data])));
-    const rapport = formulaires.RAPPORT_ANALYSE;
-    const dossierCtx: DossierContexte = {
-      id: d.id,
-      reference: d.reference,
-      etat: d.etat,
-      createdAt: d.createdAt.toISOString(),
-      produit: { code: d.produit.code, label: d.produit.label, famille: d.produit.famille },
-      payload: (d.payload ?? {}) as Record<string, any>,
-      client: { fullName: d.client.fullName },
-      agent: d.agent,
-      analyste: d.analyste,
-      analyse: d.visite?.analyseCf2Json ? normalizeCf2Analyse(d.visite.analyseCf2Json) : null,
-      formulaires,
-      parametres: await this.parametres.get(),
-      // Inconnu ici : le cycle se déduit alors de l'historique saisi.
-      nouveauClient: null,
-    };
+    const dossierCtx = versDossierContexte(d, await this.parametres.get());
+    const rapport = dossierCtx.formulaires.RAPPORT_ANALYSE;
     const identification = identificationConformite(dossierCtx);
     const controles = controlesConformite(dossierCtx);
 
@@ -991,8 +966,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
       this.prisma.dossier.findUnique({
         where: { id: dossierId },
         include: {
-          produit: true,
-          formulaires: { where: { code: { in: ['RAPPORT_ANALYSE', 'AVIS_CONFORMITE', 'DECISION_COMITE', 'APPRO_PCA'] } } },
+          ...INCLUDE_CONTEXTE,
           decisions: { orderBy: { createdAt: 'asc' } },
           transitions: { orderBy: { createdAt: 'asc' } },
           avisIa: { where: { statut: StatutAvisIa.PRET }, orderBy: { createdAt: 'desc' } },
@@ -1005,7 +979,11 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     const f = <K extends 'RAPPORT_ANALYSE' | 'AVIS_CONFORMITE' | 'DECISION_COMITE' | 'APPRO_PCA'>(code: K) =>
       normalizeFormulaire(code, d.formulaires.find((x) => x.code === code)?.data);
     const rapport = f('RAPPORT_ANALYSE');
-    const conformite = f('AVIS_CONFORMITE');
+    // Contrôles chiffrés recalculés : l'état réel du dossier, pas le dernier enregistrement.
+    const conformite = avecControlesRecalcules(
+      f('AVIS_CONFORMITE'),
+      controlesConformite(versDossierContexte(d, params)),
+    );
     const pv = f('DECISION_COMITE');
     const pca = f('APPRO_PCA');
     const score = d.scoreReasons as { retenu?: ScoreCredit; valideLe?: string } | null;
