@@ -1546,3 +1546,28 @@ export function computeCf24Ratios(
     },
   ];
 }
+
+/**
+ * CF2.2 : valeurs manquantes, signalées en rouge à l'enregistrement du brouillon
+ * (l'enregistrement n'est pas bloqué). Clés : `business.activiteDepuis`,
+ * `ventesJours.lundi.montant`, `stock.<id>.prixVente`, `stock` (aucune ligne)…
+ * Un montant à 0 est une valeur ; le ratio coût d'un achat est facultatif.
+ */
+export function champsManquantsCf22(c: Cf22Data): Set<string> {
+  const vide = (v: unknown) => String(v ?? '').trim() === '';
+  const m = new Set<string>();
+  const champs = <T extends Record<string, unknown>>(prefixe: string, o: T, cles: Array<keyof T & string>) => {
+    for (const k of cles) if (vide(o[k])) m.add(`${prefixe}.${k}`);
+  };
+  champs('business', c.business, ['activiteDepuis', 'lieuDepuis', 'proprieteLocaux', 'pointsDeVente', 'dateHeureVisite']);
+  if (c.business.proprieteLocaux === 'non' && vide(c.business.nomBailleur)) m.add('business.nomBailleur');
+  if (!c.stock.length) m.add('stock');
+  for (const l of c.stock) champs(`stock.${l.id}`, l, ['produit', 'quantite', 'prixAchat', 'prixVente']);
+  if (vide(c.registreVente)) m.add('registreVente');
+  if (vide(c.joursOuvrablesMois)) m.add('joursOuvrablesMois');
+  for (const j of CF22_JOURS) champs(`ventesJours.${j}`, c.ventesJours[j], ['qualite', 'montant']);
+  for (const r of c.ventesRecents) champs(`ventesRecents.${r.id}`, r, ['jour', 'montant']);
+  champs('aujourdHui', c.aujourdHui, ['heure', 'especes', 'ventePrevue']);
+  for (const a of c.achats) champs(`achats.${a.id}`, a, ['produit', 'frequenceMensuelle', 'qteParAchat', 'prixAchatUnitaire']);
+  return m;
+}

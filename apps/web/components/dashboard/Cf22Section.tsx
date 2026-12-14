@@ -35,6 +35,8 @@ type Props = {
   busy?: boolean;
   onChange: (next: Cf22Data) => void;
   onSave?: () => void | Promise<void>;
+  /** Valeurs manquantes à signaler en rouge (après l'enregistrement du brouillon). */
+  manquants?: Set<string> | null;
 };
 
 function FormBlock({
@@ -82,12 +84,14 @@ function AmountField({
   devise,
   disabled,
   compact,
+  invalid,
   onChange,
 }: {
   value: string;
   devise: string;
   disabled?: boolean;
   compact?: boolean;
+  invalid?: boolean;
   onChange: (raw: string) => void;
 }) {
   return (
@@ -102,6 +106,7 @@ function AmountField({
         className={styles.cf1FormControl}
         value={value}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -130,7 +135,9 @@ export function Cf22Section({
   busy,
   onChange,
   onSave,
+  manquants,
 }: Props) {
+  const manque = (cle: string) => Boolean(manquants?.has(cle));
   const stockTotal = useMemo(() => sumStock(cf22.stock), [cf22.stock]);
   const hebdo = useMemo(
     () => sumVentesHebdo(cf22.ventesJours),
@@ -214,6 +221,7 @@ export function Cf22Section({
           <input
             className={styles.cf1FormControl}
             value={cf22.business.activiteDepuis}
+            aria-invalid={manque('business.activiteDepuis') || undefined}
             disabled={disabled}
             onChange={(e) =>
               patchBusiness({ activiteDepuis: e.target.value })
@@ -224,6 +232,7 @@ export function Cf22Section({
           <input
             className={styles.cf1FormControl}
             value={cf22.business.lieuDepuis}
+            aria-invalid={manque('business.lieuDepuis') || undefined}
             disabled={disabled}
             onChange={(e) => patchBusiness({ lieuDepuis: e.target.value })}
           />
@@ -232,6 +241,7 @@ export function Cf22Section({
           <select
             className={styles.cf1FormControl}
             value={cf22.business.proprieteLocaux}
+            aria-invalid={manque('business.proprieteLocaux') || undefined}
             disabled={disabled}
             onChange={(e) =>
               patchBusiness({
@@ -249,6 +259,7 @@ export function Cf22Section({
             <input
               className={styles.cf1FormControl}
               value={cf22.business.nomBailleur}
+              aria-invalid={manque('business.nomBailleur') || undefined}
               disabled={disabled}
               onChange={(e) =>
                 patchBusiness({ nomBailleur: e.target.value })
@@ -261,6 +272,7 @@ export function Cf22Section({
             type="number"
             className={styles.cf1FormControl}
             value={cf22.business.pointsDeVente}
+            aria-invalid={manque('business.pointsDeVente') || undefined}
             disabled={disabled}
             onChange={(e) =>
               patchBusiness({ pointsDeVente: e.target.value })
@@ -272,6 +284,7 @@ export function Cf22Section({
             type="datetime-local"
             className={styles.cf1FormControl}
             value={toDatetimeLocalValue(cf22.business.dateHeureVisite)}
+            aria-invalid={manque('business.dateHeureVisite') || undefined}
             disabled={disabled}
             onChange={(e) =>
               patchBusiness({ dateHeureVisite: e.target.value })
@@ -331,6 +344,7 @@ export function Cf22Section({
                       <input
                         className={styles.cf1FormControl}
                         value={line.produit}
+                        aria-invalid={manque(`stock.${line.id}.produit`) || undefined}
                         disabled={disabled}
                         onChange={(e) =>
                           updateStock(idx, { produit: e.target.value })
@@ -342,6 +356,7 @@ export function Cf22Section({
                         type="number"
                         className={styles.cf1FormControl}
                         value={line.quantite}
+                        aria-invalid={manque(`stock.${line.id}.quantite`) || undefined}
                         disabled={disabled}
                         onChange={(e) =>
                           updateStock(idx, { quantite: e.target.value })
@@ -351,6 +366,7 @@ export function Cf22Section({
                     <td className={styles.cf2StockPriceCell}>
                       <AmountField
                         value={line.prixAchat}
+                        invalid={manque(`stock.${line.id}.prixAchat`)}
                         devise={devise}
                         disabled={disabled}
                         compact
@@ -360,6 +376,7 @@ export function Cf22Section({
                     <td className={styles.cf2StockPriceCell}>
                       <AmountField
                         value={line.prixVente}
+                        invalid={manque(`stock.${line.id}.prixVente`)}
                         devise={devise}
                         disabled={disabled}
                         compact
@@ -409,6 +426,7 @@ export function Cf22Section({
           <select
             className={styles.cf1FormControl}
             value={cf22.registreVente}
+            aria-invalid={manque('registreVente') || undefined}
             disabled={disabled}
             onChange={(e) =>
               patch({
@@ -436,6 +454,7 @@ export function Cf22Section({
                   type="number"
                   className={styles.cf1FormControl}
                   value={cf22.joursOuvrablesMois}
+                  aria-invalid={manque('joursOuvrablesMois') || undefined}
                   disabled={disabled}
                   onChange={(e) =>
                     patch({ joursOuvrablesMois: e.target.value })
@@ -464,6 +483,7 @@ export function Cf22Section({
                     <select
                       className={styles.cf1FormControl}
                       value={cf22.ventesJours[jour].qualite}
+                      aria-invalid={manque(`ventesJours.${jour}.qualite`) || undefined}
                       disabled={disabled}
                       onChange={(e) =>
                         patchVenteJour(jour, {
@@ -480,6 +500,7 @@ export function Cf22Section({
                   <td>
                     <AmountField
                       value={cf22.ventesJours[jour].montant}
+                      invalid={manque(`ventesJours.${jour}.montant`)}
                       devise={devise}
                       disabled={disabled}
                       onChange={(v) => patchVenteJour(jour, { montant: v })}
@@ -536,6 +557,7 @@ export function Cf22Section({
                     <input
                       className={styles.cf1FormControl}
                       value={row.jour}
+                      aria-invalid={manque(`ventesRecents.${row.id}.jour`) || undefined}
                       disabled={disabled}
                       onChange={(e) =>
                         updateRecent(idx, { jour: e.target.value })
@@ -545,6 +567,7 @@ export function Cf22Section({
                   <td>
                     <AmountField
                       value={row.montant}
+                      invalid={manque(`ventesRecents.${row.id}.montant`)}
                       devise={devise}
                       disabled={disabled}
                       onChange={(v) => updateRecent(idx, { montant: v })}
@@ -580,6 +603,7 @@ export function Cf22Section({
               <FormRow label="Vente journalière prévue pour aujourd’hui">
                 <AmountField
                   value={cf22.aujourdHui.ventePrevue}
+                  invalid={manque('aujourdHui.ventePrevue')}
                   devise={devise}
                   disabled={disabled}
                   onChange={(v) => patchAujourdHui({ ventePrevue: v })}
@@ -602,6 +626,7 @@ export function Cf22Section({
           <input
             className={styles.cf1FormControl}
             value={cf22.aujourdHui.heure}
+            aria-invalid={manque('aujourdHui.heure') || undefined}
             disabled={disabled}
             placeholder="ex. 12H00"
             onChange={(e) => patchAujourdHui({ heure: e.target.value })}
@@ -610,6 +635,7 @@ export function Cf22Section({
         <FormRow label="Espèces (aujourd’hui)">
           <AmountField
             value={cf22.aujourdHui.especes}
+            invalid={manque('aujourdHui.especes')}
             devise={devise}
             disabled={disabled}
             onChange={(v) => patchAujourdHui({ especes: v })}
@@ -664,6 +690,7 @@ export function Cf22Section({
                         <input
                           className={styles.cf1FormControl}
                           value={line.produit}
+                          aria-invalid={manque(`achats.${line.id}.produit`) || undefined}
                           disabled={disabled}
                           onChange={(e) =>
                             updateAchat(idx, { produit: e.target.value })
@@ -675,6 +702,7 @@ export function Cf22Section({
                           type="number"
                           className={styles.cf1FormControl}
                           value={line.frequenceMensuelle}
+                          aria-invalid={manque(`achats.${line.id}.frequenceMensuelle`) || undefined}
                           disabled={disabled}
                           onChange={(e) =>
                             updateAchat(idx, {
@@ -688,6 +716,7 @@ export function Cf22Section({
                           type="number"
                           className={styles.cf1FormControl}
                           value={line.qteParAchat}
+                          aria-invalid={manque(`achats.${line.id}.qteParAchat`) || undefined}
                           disabled={disabled}
                           onChange={(e) =>
                             updateAchat(idx, { qteParAchat: e.target.value })
@@ -697,6 +726,7 @@ export function Cf22Section({
                       <td>
                         <AmountField
                           value={line.prixAchatUnitaire}
+                          invalid={manque(`achats.${line.id}.prixAchatUnitaire`)}
                           devise={devise}
                           disabled={disabled}
                           onChange={(v) =>
@@ -757,6 +787,15 @@ export function Cf22Section({
         </p>
       </div>
 
+      {manquants?.size ? (
+        <p className={styles.cf22Manquants} role="status">
+          {manquants.size === 1
+            ? '1 valeur manquante, signalée en rouge'
+            : `${manquants.size} valeurs manquantes, signalées en rouge`}
+          {manquants.has('stock') ? ' (dont le stock : ajoutez au moins un produit)' : ''}. Le brouillon est
+          bien enregistré.
+        </p>
+      ) : null}
       {!disabled && onSave ? (
         <div className={styles.descenteFooterActions}>
           <button
