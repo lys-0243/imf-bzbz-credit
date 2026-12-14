@@ -371,7 +371,16 @@ export function VueConformite({ avis, actif }: { avis: AvisIa<AvisConformiteIa>;
             className={`${s.btn} ${s.btnSecondary} ${s.btnSmall}`}
             onClick={() => {
               maj({
-                constats: c.constats.map((x, i) => ({
+                conformite: {
+                  jet: c.faiblesses
+                    ? {
+                        commentaires: c.commentaires ?? '',
+                        faiblesses: c.faiblesses ?? [],
+                        recommandations: c.recommandations ?? [],
+                        avisSuggere: c.avisSuggere ?? 'FAVORABLE_SOUS_RESERVE',
+                      }
+                    : null,
+                  constats: c.constats.map((x, i) => ({
                   id: `C${i + 1}`,
                   exigence: x.exigence,
                   statut: x.statut,
@@ -379,12 +388,13 @@ export function VueConformite({ avis, actif }: { avis: AvisIa<AvisConformiteIa>;
                   references: x.sectionIds.map((sid) => (extrait(sid) ? referenceSection(extrait(sid)!) : '')).filter(Boolean).join(' ; '),
                   sectionIds: x.sectionIds,
                   origine: 'manuel' as const,
-                })),
+                  })),
+                },
               });
-              toast('Constats repris dans l’avis de conformité (onglet Décision)');
+              toast('Constats et premier jet repris dans le rapport de conformité (onglet Décision)');
             }}
           >
-            Reprendre les constats
+            Reprendre dans le rapport
           </button>
           {brouillon.details.length ? (
             <button

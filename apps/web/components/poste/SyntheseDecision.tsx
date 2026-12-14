@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  AVIS_CONFORMITE_LABELS,
   CLASSE_RISQUE_LABELS,
   computeCf24Ratios,
   ETAPE_WORKFLOW_LABELS,
   montantSouhaiteFromPayload,
+  normalizeAvisConformite,
   PRONOSTIC_RECOMMANDATION_LABELS,
   type PronosticAvis,
   type ScoreCredit,
@@ -110,7 +112,7 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
   const ratios = d.analyseCf2
     ? computeCf24Ratios(d.analyseCf2, totalCf5 != null ? { valeurGaranties: totalCf5 } : {})
     : [];
-  const conformite = d.formulaires?.AVIS_CONFORMITE as { decision?: string; constats?: Array<{ statut: string; exigence: string }> } | undefined;
+  const conformite = d.formulaires?.AVIS_CONFORMITE ? normalizeAvisConformite(d.formulaires.AVIS_CONFORMITE) : null;
   const drapeaux: Array<{ texte: string; grave: boolean }> = [
     ...(score?.eliminatoires ?? []).map((t) => ({ texte: t, grave: true })),
     ...(conformite?.constats ?? []).filter((c) => c.statut === 'NON_CONFORME').map((c) => ({ texte: `Non conforme : ${c.exigence}`, grave: true })),
@@ -121,6 +123,31 @@ export function SyntheseDecision({ d }: { d: DossierPoste }) {
 
   return (
     <div className={s.stack}>
+      {conformite?.avis ? (
+        <section className={s.card} aria-labelledby="syn-conformite">
+          <div className={s.cardHead}>
+            <h3 id="syn-conformite" className={s.cardTitle}>Avis de risque et conformité</h3>
+            <span
+              className={`${s.chip} ${
+                conformite.avis === 'DEFAVORABLE' ? s.chipRed : conformite.avis === 'FAVORABLE_SOUS_RESERVE' ? s.chipAmber : s.chipGreen
+              }`}
+            >
+              {AVIS_CONFORMITE_LABELS[conformite.avis]}
+              {conformite.avis === 'FAVORABLE_SOUS_RESERVE' && conformite.reserve ? ` ${conformite.reserve}` : ''}
+            </span>
+          </div>
+          {conformite.recommandations.length ? (
+            <ol className={s.hint} style={{ margin: 0, paddingLeft: 18 }}>
+              {conformite.recommandations.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ol>
+          ) : null}
+          <a className={s.linkBtn} href={`/documents/${d.id}/rapport-conformite`} target="_blank" rel="noopener noreferrer">
+            Lire le rapport de conformité
+          </a>
+        </section>
+      ) : null}
       <section className={s.card} aria-labelledby="syn-montants">
         <div className={s.cardHead}>
           <h3 id="syn-montants" className={s.cardTitle}>Montants à chaque étape</h3>
